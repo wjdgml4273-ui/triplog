@@ -155,7 +155,7 @@ async function fillInfo(root, country) {
   set('#c-intro', i.intro ? html`${i.intro}` : html`<span class="muted">${country.name_en}</span>`);
   let visa = null;
   if (sf?.visa) {
-    const t = [sf.visa.visaFree === true ? '무비자' : sf.visa.visaFree === false ? '비자 필요' : '', sf.visa.text].filter(Boolean).join(' ');
+    const t = [sf.visa.visaFree === true ? '무비자' : sf.visa.visaFree === false ? '비자 필요' : '', /[0-9가-힣A-Za-z]/.test(sf.visa.text || '') ? sf.visa.text : ''].filter(Boolean).join(' ');
     visa = t || null;
   }
   const facts = [

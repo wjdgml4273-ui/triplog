@@ -1,7 +1,7 @@
 // 나라별 추천 여행지 — 위키보이지(Wikivoyage, 무료·키 없음)의 "Cities", "Other destinations" 목록.
 // 한글 이름·대표 사진·좌표는 위키백과, 한 줄 소개는 한국어 위키백과 첫 문장(없으면 위키보이지 영문 설명).
 // 나라별로 30일간 이 기기에 저장한다 (캐시 원칙).
-const KEY = (code) => `ourtrip:wv:v1:${code}`;
+const KEY = (code) => `ourtrip:wv:v2:${code}`; // v2: 도시 국가(싱가포르 등)는 나라 전체를 한 여행지로
 const TTL = 30 * 86400000;
 const failed = new Set();
 
@@ -71,8 +71,10 @@ export async function wikivoyageDestinations(country) {
     const page = String(country.name_en || '').replace(/\s*\(.*\)\s*/, '').trim();
     const parsed = await api('en.wikivoyage.org', { action: 'parse', page, prop: 'wikitext', redirects: '1', formatversion: '2' });
     const wt = parsed?.parse?.wikitext || '';
-    const items = [...parseList(section(wt, 'Cities'), 'city'), ...parseList(section(wt, 'Other destinations'), 'other')].slice(0, 20);
-    if (!items.length) { localStorage.setItem(KEY(code), JSON.stringify({ at: Date.now(), list: [] })); return []; }
+    let items = [...parseList(section(wt, 'Cities'), 'city'), ...parseList(section(wt, 'Other destinations'), 'other')].slice(0, 20);
+    // 싱가포르·홍콩·마카오처럼 나라가 곧 도시인 곳은 도시 목록이 없다 → 나라 전체를 여행지 하나로
+    const cityState = !items.length || ['SG', 'HK', 'MO', 'MC', 'VA', 'SM', 'BH', 'MT'].includes(code);
+    if (cityState) items = [{ title: page, label: page, lat: null, lng: null, desc: '', kind: 'whole' }, ...items.filter((i) => i.title !== page)].slice(0, 20);
 
     // 한글 이름·사진·좌표 (영문 위키백과 한 번에)
     const wp = await api('en.wikipedia.org', {
@@ -104,14 +106,14 @@ export async function wikivoyageDestinations(country) {
         country: code,
         name,
         name_en: i.label,
-        region: i.kind === 'city' ? '도시' : '여행지',
+        region: i.kind === 'city' ? '도시' : i.kind === 'whole' ? '도시 전체' : '여행지',
         airport: null,
         line: ex || i.desc || '',
         good: null,
         peak: [],
         lat: i.lat ?? p.coordinates?.[0]?.lat ?? null,
         lng: i.lng ?? p.coordinates?.[0]?.lon ?? null,
-        image: p.thumbnail?.source || null,
+        image: /Flag_of|Coat_of_arms|Emblem_of/i.test(p.thumbnail?.source || '') ? null : p.thumbnail?.source || null,
         popularity: 100 + n,
         intro: ex || i.desc || '',
         source: 'wikivoyage',

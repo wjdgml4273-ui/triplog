@@ -70,7 +70,13 @@ export const catalog = {
   },
   async countryImage(country) {
     const t = String(country.name_en || '').replace(/\s*\(.*\)\s*/, '');
-    return (await wikiImages([t]))[t];
+    const bad = (u) => !u || /Flag_of|Coat_of_arms|Emblem_of|Map_of|_location_|Orthographic/i.test(u);
+    const first = (await wikiImages([t]))[t];
+    if (!bad(first)) return first;
+    // 국기·지도 그림이면 관광 문서 사진으로
+    const alt = [`Tourism in ${t}`, `Geography of ${t}`];
+    const imgs = await wikiImages(alt);
+    return alt.map((x) => imgs[x]).find((u) => !bad(u)) || null;
   },
   // 미리 짜 둔 일정은 없다. 모든 여행지가 '갈 곳 고르기 → 자동 짜기'로 같은 길을 간다.
   async getPlan() { return null; },
