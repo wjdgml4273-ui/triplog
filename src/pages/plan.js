@@ -571,12 +571,22 @@ function mountStay(root, ctx, reload) {
       const res = isMapsLink(q) ? [await placeFromMapsLink(q)] : await findPlaces(q, ctx.dest);
       if (!res.length) { sres.innerHTML = '<p class="small muted">찾지 못했어요. 영어 이름으로 찾거나 구글 지도 앱의 공유 링크를 붙여 넣어 보세요.</p>'; return; }
       const has = new Set(stays.map((x) => x.name));
-      sres.innerHTML = String(html`<ul class="near-list">${res.slice(0, 6).map((h, i) => {
+      sres.innerHTML = String(html`<div class="cand-grid stay-grid">${res.slice(0, 6).map((h, i) => {
         const near = ctx.spots.length ? Math.min(...ctx.spots.map((p) => haversineKm(h, p))) : null;
         const walk = ctx.spots.filter((p) => haversineKm(h, p) <= 1.2).length;
-        return html`<li><span><b data-tr="name">${h.name}</b><span class="muted small">${[h.rating && `★${h.rating} (${h.reviews})`, near != null && `가장 가까운 찜한 곳 ${travelHint(near)}`, walk && `걸어서 갈 곳 ${walk}곳`, avgKm(h, ctx.spots) != null && `평균 ${avgKm(h, ctx.spots)}km`].filter(Boolean).join(' · ') || h.address}</span></span>
-          ${has.has(h.name) ? html`<span class="tag-ok tag-xs">후보</span>` : html`<button type="button" class="btn btn-small" data-i="${i}">후보에 넣기</button>`}</li>`;
-      })}</ul>`);
+        return html`<div class="cand">
+          ${h.photo ? html`<img src="${h.photo}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'cand-noimg'}))">` : html`<span class="cand-noimg"></span>`}
+          <span class="cand-body">
+            <b><span data-tr="name">${h.name}</span></b>
+            ${h.rating ? html`<span class="muted small one-line"><span class="star">★</span> ${h.rating} · 리뷰 ${won(h.reviews)}</span>` : ''}
+            ${near != null ? html`<span class="small stay-km">가장 가까운 찜한 곳 ${travelHint(near)}${walk ? ` · 걸어서 갈 곳 ${walk}곳` : ''}</span>` : h.address ? html`<span class="muted small">${h.address}</span>` : ''}
+            <span class="cand-links">
+              ${h.url ? html`<a class="small" href="${h.url}" target="_blank" rel="noopener">구글 지도에서 보기 (사진·리뷰)</a>` : ''}
+              ${has.has(h.name) ? html`<span class="tag-ok tag-xs">후보에 있음</span>` : html`<button type="button" class="btn btn-small" data-i="${i}">후보에 넣기</button>`}
+            </span>
+          </span>
+        </div>`;
+      })}</div>`);
       sres.querySelectorAll('button[data-i]').forEach((b) => b.addEventListener('click', async () => {
         const h = res[Number(b.dataset.i)];
         b.disabled = true;
