@@ -32,7 +32,14 @@ export async function translateMany(texts) {
           method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ q: part, target: 'ko', format: 'text' }),
         });
-        if (!r.ok) { localStorage.setItem(OFF, String(Date.now() + 3600e3)); console.warn('번역 API를 쓸 수 없어요', r.status); break; }
+        if (!r.ok) {
+          // 막혔으면 잠깐 쉬었다 다시 (켜자마자 바로 되도록 5분만)
+          const j = await r.json().catch(() => ({}));
+          localStorage.setItem(OFF, String(Date.now() + 300e3));
+          localStorage.setItem(OFF + ':why', `${r.status} ${j.error?.message || ''}`.slice(0, 200));
+          break;
+        }
+        localStorage.removeItem(OFF + ':why');
         const j = await r.json();
         countUse('tr', part.reduce((a, t) => a + t.length, 0));
         j.data.translations.forEach((t, k) => { m[part[k]] = decode(t.translatedText); });
@@ -71,3 +78,7 @@ export function watchTranslate(root) {
   new MutationObserver(run).observe(root, { childList: true, subtree: true });
   run();
 }
+
+// 설정 화면용: 번역이 왜 안 되는지
+export const trProblem = () => { try { return localStorage.getItem(OFF + ':why') || ''; } catch { return ''; } };
+export const trRetry = () => { try { localStorage.removeItem(OFF); localStorage.removeItem(OFF + ':why'); } catch { /* */ } };
