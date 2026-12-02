@@ -10,6 +10,7 @@ import { haversineKm } from '../data/routes.js';
 import { hasMapsKey } from '../ui/gmap.js';
 import { stayPlan, stayNights, defaultRange } from '../data/stays.js';
 import { nearbyAirports, airportInfo, ensureTripAirport } from '../data/airports.js';
+import { parseFlightText, pdfToText, lookupFlight, looksLikeFlightNo } from '../data/ticket-parse.js';
 import { BOOKING_KINDS, BOOKING_STATUS, listBookings, saveBooking, removeBooking, syncRefBooking, bookingDay, putBookingInDay } from '../data/bookings.js';
 
 const won = (n) => (n == null || n === '' ? '' : Number(n).toLocaleString('ko-KR'));
@@ -179,6 +180,21 @@ function flightTab(ctx) {
   const min = prices.length ? Math.min(...prices) : null;
   return html`
     ${booking ? bookForm(ctx, booking) : ''}
+    ${booking ? '' : html`
+      <section class="card" id="smart-card">
+        <h2 class="h3" style="margin-top:0">${booked ? '항공권 다시 넣기' : '예약한 항공권 넣기'}</h2>
+        <p class="small muted" style="margin:0 0 8px">편명을 치거나(예: VJ975), 예약 확인 메일 내용을 붙여 넣거나, e티켓 PDF를 올리면 알아서 채워요.</p>
+        <form id="smart-form">
+          <textarea class="input smart-input" name="t" rows="3" placeholder="VJ975  또는  예약 확인 메일 내용 붙여넣기"></textarea>
+          <div class="row-gap" style="margin-top:8px">
+            <label class="btn btn-small">${icon('up', 18)}e티켓 PDF<input type="file" accept="application/pdf" hidden id="smart-pdf"></label>
+            <button class="btn btn-primary btn-small" type="submit">읽기</button>
+            <span class="muted small" id="smart-file"></span>
+          </div>
+        </form>
+        <div id="smart-res"></div>
+        <p class="hint" style="margin-bottom:0">아이폰은 스크린샷에서도 글자를 길게 눌러 복사할 수 있어요. 복사해서 붙여 넣으면 돼요.</p>
+      </section>`}
     ${booked && !booking ? html`
       <section class="card card-accent">
         <div class="row-between"><h2 class="h3" style="margin:0">예약한 항공편</h2><a class="link-btn" href="#/trip/${ctx.trip.id}/plan?tab=flight&book=${booked.id}">편명·시각 ${booked.out_arrive_time ? '수정' : '넣기'}</a></div>
@@ -189,10 +205,10 @@ function flightTab(ctx) {
     <section class="card">
       <h2 class="h3">가격 찾아보기</h2>
       <p class="small muted" style="margin:0">출발: <b style="color:var(--ink)">${ctx.origin.name || ctx.origin.label}</b> · ${ctx.origin.basis}${ctx.origin.fixed ? '' : html` · <a href="#/settings">바꾸기</a>`}</p>
-      <p class="small muted" style="margin:4px 0 0">도착: <b style="color:var(--ink)">${ctx.destAp ? `${ctx.destAp.name} (${ctx.destAp.code})` : (ctx.trip.airport || '찾는 중')}</b>${ctx.apOptions.length > (ctx.apWrong ? 0 : 1) ? html` · <button type="button" class="link-btn small" id="ap-change">다른 공항</button>` : ''}</p>
+      <p class="small muted" style="margin:4px 0 0">도착: <b style="color:var(--ink)"><span data-tr>${ctx.destAp ? ctx.destAp.name : ''}</span> ${ctx.destAp ? `(${ctx.destAp.code})` : (ctx.trip.airport || '찾는 중')}</b>${ctx.apOptions.length > (ctx.apWrong ? 0 : 1) ? html` · <button type="button" class="link-btn small" id="ap-change">다른 공항</button>` : ''}</p>
       ${ctx.apWrong ? html`<p class="small warn" style="margin:6px 0 0">이 공항은 ${ctx.dest?.name || '여행지'}에서 ${ctx.apFar.toLocaleString('ko-KR')}km 떨어져 있어요. 아래에서 맞는 공항을 골라 주세요.</p>` : ''}
       ${ctx.apOptions.length ? html`<div class="ap-pick" id="ap-pick" ${ctx.apWrong ? '' : 'hidden'}>
-        ${ctx.apOptions.map((a) => html`<button type="button" class="btn btn-small js-ap-pick" data-code="${a.code}" aria-pressed="${a.code === (ctx.trip.airport || ctx.dest?.airport)}">${a.name} (${a.code})<span class="muted small"> · ${a.km}km</span></button>`)}
+        ${ctx.apOptions.map((a) => html`<button type="button" class="btn btn-small js-ap-pick" data-code="${a.code}" aria-pressed="${a.code === (ctx.trip.airport || ctx.dest?.airport)}"><span data-tr>${a.name}</span> (${a.code})<span class="muted small"> · ${a.km}km</span></button>`)}
       </div>` : ''}
       <div style="height:12px"></div>
       ${links ? html`<div class="link-row">${links.map((l) => html`<a class="btn btn-small" href="${l.url}" target="_blank" rel="noopener">${l.name}</a>`)}</div>
@@ -227,8 +243,99 @@ function flightTab(ctx) {
     </section>`;
 }
 
+// 한 칸 입력: 편명이면 조회, 글이면 읽기, PDF면 글을 꺼내 읽기 → 미리보기 → 이대로 넣기
+function mountSmart(root, ctx, reload) {
+  const form = root.querySelector('#smart-form');
+  if (!form) return;
+  const { trip, flights, people } = ctx;
+  const res = root.querySelector('#smart-res');
+  const pdfIn = root.querySelector('#smart-pdf');
+  let pdfFile = null;
+  pdfIn.addEventListener('change', () => {
+    pdfFile = pdfIn.files[0] || null;
+    root.querySelector('#smart-file').textContent = pdfFile ? pdfFile.name : '';
+    if (pdfFile) form.requestSubmit();
+  });
+  const t2 = (s) => s || '?';
+  const legLine = (l) => (l ? `${l.flight_no || ''} ${t2(l.from)} → ${t2(l.to)} · ${l.date ? fmtShort(l.date) : '날짜 ?'} ${t2(l.depart)} → ${t2(l.arrive)}` : '');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = new FormData(form).get('t').trim();
+    if (!text && !pdfFile) return toast('편명이나 메일 내용을 넣어 주세요');
+    res.innerHTML = '<p class="muted small">읽는 중…</p>';
+    try {
+      let r;
+      const nos = text.toUpperCase().split(/[\s,/]+/).filter(Boolean);
+      if (!pdfFile && nos.length <= 2 && nos.every(looksLikeFlightNo)) {
+        // 편명 조회: 가는 편은 출발일, 오는 편은 마지막 날
+        if (!trip.start_date) throw new Error('먼저 여행 날짜를 정해 주세요. 편명은 날짜가 있어야 찾을 수 있어요.');
+        const a = await lookupFlight(nos[0], trip.start_date);
+        if (a.unavailable) throw new Error('편명 조회가 아직 켜지지 않았어요. 예약 확인 메일 내용이나 e티켓 PDF를 넣어 주세요.');
+        const b = nos[1] ? await lookupFlight(nos[1], trip.end_date) : null;
+        r = { found: true, airline: a.airline, confirmation: null, total_krw: null, out: a, ret: b && !b.unavailable ? b : null };
+      } else {
+        const body = pdfFile ? `${await pdfToText(pdfFile)}\n${text}` : text;
+        r = await parseFlightText(body, { yearHint: Number((trip.start_date || localToday()).slice(0, 4)) });
+      }
+      if (!r.found || !r.out) {
+        res.innerHTML = String(html`<p class="small warn">항공편을 찾지 못했어요. 메일 전체를 복사해 붙여 넣거나, 편명만 쳐 보세요.</p>`);
+        return;
+      }
+      const datesDiffer = trip.start_date && r.out.date && r.out.date !== trip.start_date;
+      res.innerHTML = String(html`
+        <div class="smart-prev">
+          <p><b>가는 편</b> ${legLine(r.out)}</p>
+          ${r.ret ? html`<p><b>오는 편</b> ${legLine(r.ret)}</p>` : html`<p class="muted small">오는 편은 못 찾았어요 (편도이거나 메일에 없음).</p>`}
+          <p class="small muted">${[r.airline, r.confirmation && `예약번호 ${r.confirmation}`, r.total_krw && `총액 ${won(r.total_krw)}원`].filter(Boolean).join(' · ') || '항공사·예약번호는 못 찾았어요'}</p>
+          ${datesDiffer || (!trip.start_date && r.out.date) ? html`<label class="small check-line"><input type="checkbox" id="smart-dates" checked> 여행 날짜를 항공권에 맞추기 (${fmtShort(r.out.date)}${r.ret?.date ? ` ~ ${fmtShort(r.ret.date)}` : ''})</label>` : ''}
+          <div class="row-gap" style="margin-top:8px">
+            <button type="button" class="btn btn-primary btn-small" id="smart-ok">이대로 넣기</button>
+            <span class="muted small">틀린 칸은 넣은 뒤 [편명·시각 수정]에서 고칠 수 있어요</span>
+          </div>
+        </div>`);
+      root.querySelector('#smart-ok').addEventListener('click', async (ev) => {
+        ev.currentTarget.disabled = true;
+        const row = {
+          trip_id: trip.id, airline: r.airline || [r.out.flight_no, r.ret?.flight_no].filter(Boolean).join(' / '),
+          price_krw: r.total_krw ? Math.round(r.total_krw / Math.max(people, 1)) : null, checked_at: new Date().toISOString(), booked: true,
+          depart_date: r.out.date || trip.start_date, return_date: r.ret?.date || trip.end_date, memo: 'smart',
+          from_airport: r.out.from, to_airport: r.out.to, confirmation: r.confirmation,
+          out_flight_no: r.out.flight_no, out_depart_time: r.out.depart, out_arrive_time: r.out.arrive,
+          ret_flight_no: r.ret?.flight_no || null, ret_depart_time: r.ret?.depart || null, ret_arrive_time: r.ret?.arrive || null,
+        };
+        try {
+          for (const x of flights.filter((x) => x.booked)) { await store.patch('flight_prices', x.id, { booked: false }); await syncRefBooking(trip, `flight:${x.id}`, null); }
+          const saved = await store.insert('flight_prices', row);
+          const tripPatch = { airport: r.out.to || trip.airport, origin_airport: r.out.from || trip.origin_airport };
+          if (root.querySelector('#smart-dates')?.checked && r.out.date) {
+            const end = r.ret?.date || addDays(r.out.date, trip.nights ?? 3);
+            Object.assign(tripPatch, { start_date: r.out.date, end_date: end, nights: Math.max(1, Math.round((new Date(end) - new Date(r.out.date)) / 864e5)) });
+          }
+          await store.updateTrip(trip.id, tripPatch);
+          await syncRefBooking({ ...trip, ...tripPatch }, `flight:${saved.id}`, flightBooking(ctx, { ...row, price_krw: row.price_krw }));
+          // e티켓은 예약 서류에도 보관
+          if (pdfFile) await import('../data/files.js').then((m) => m.addDoc(trip.id, '항공권', pdfFile, pdfFile.name)).catch(() => {});
+          toast('예약한 항공권을 넣었어요');
+          const items = await store.getItinerary(trip.id);
+          if (items.length && confirm('비행기 시간에 맞춰 첫날·마지막 날 일정을 다시 짤까요?')) return go(`/trip/${trip.id}/auto`);
+          reload();
+        } catch (err) {
+          toast(/column|schema/i.test(err.message) ? '항공편 저장 칸이 아직 없어요. update-2026-12.sql을 실행해 주세요.' : err.message);
+          ev.currentTarget.disabled = false;
+        }
+      });
+    } catch (err) {
+      res.innerHTML = String(html`<p class="small warn">${err.message}</p>`);
+    } finally {
+      pdfFile = null; pdfIn.value = '';
+    }
+  });
+}
+
 function mountFlight(root, ctx, reload) {
   const { trip, flights } = ctx;
+  mountSmart(root, ctx, reload);
   const pts = flights.filter((f) => f.price_krw).slice()
     .sort((a, b) => (a.checked_at || '').localeCompare(b.checked_at || ''))
     .map((f) => ({ x: f.checked_at.slice(0, 10), y: f.price_krw, note: f.airline }));
@@ -417,7 +524,7 @@ function mountStay(root, ctx, reload) {
         .sort((a, b) => (a.avg ?? a.fromC) - (b.avg ?? b.fromC)).slice(0, 8);
       const has = new Set(stays.map((x) => x.name));
       found.innerHTML = String(html`<ul class="near-list" style="margin-top:10px">${list.map((h, i) => html`
-        <li><span><b>${h.name}</b><span class="muted small">${h.rating ? html`<span class="star">★</span> ${h.rating} (${h.reviews}) · ` : ''}${h.avg != null ? `찜한 곳까지 평균 ${h.avg}km` : h.address}</span></span>
+        <li><span><b data-tr="name">${h.name}</b><span class="muted small">${h.rating ? html`<span class="star">★</span> ${h.rating} (${h.reviews}) · ` : ''}${h.avg != null ? `찜한 곳까지 평균 ${h.avg}km` : h.address}</span></span>
         ${has.has(h.name) ? html`<span class="tag-ok tag-xs">후보</span>` : html`<button type="button" class="btn btn-small" data-i="${i}">후보에 넣기</button>`}</li>`)}</ul>
         <p class="hint">가격은 위 예약 사이트에서 확인해 후보 카드에 적어 두세요.</p>`);
       found.querySelectorAll('button[data-i]').forEach((b) => b.addEventListener('click', async () => {
@@ -443,7 +550,7 @@ function mountStay(root, ctx, reload) {
       sres.innerHTML = String(html`<ul class="near-list">${res.slice(0, 6).map((h, i) => {
         const near = ctx.spots.length ? Math.min(...ctx.spots.map((p) => haversineKm(h, p))) : null;
         const walk = ctx.spots.filter((p) => haversineKm(h, p) <= 1.2).length;
-        return html`<li><span><b>${h.name}</b><span class="muted small">${[h.rating && `★${h.rating} (${h.reviews})`, near != null && `가장 가까운 찜한 곳 ${travelHint(near)}`, walk && `걸어서 갈 곳 ${walk}곳`, avgKm(h, ctx.spots) != null && `평균 ${avgKm(h, ctx.spots)}km`].filter(Boolean).join(' · ') || h.address}</span></span>
+        return html`<li><span><b data-tr="name">${h.name}</b><span class="muted small">${[h.rating && `★${h.rating} (${h.reviews})`, near != null && `가장 가까운 찜한 곳 ${travelHint(near)}`, walk && `걸어서 갈 곳 ${walk}곳`, avgKm(h, ctx.spots) != null && `평균 ${avgKm(h, ctx.spots)}km`].filter(Boolean).join(' · ') || h.address}</span></span>
           ${has.has(h.name) ? html`<span class="tag-ok tag-xs">후보</span>` : html`<button type="button" class="btn btn-small" data-i="${i}">후보에 넣기</button>`}</li>`;
       })}</ul>`);
       sres.querySelectorAll('button[data-i]').forEach((b) => b.addEventListener('click', async () => {

@@ -32,7 +32,7 @@ export default async function city({ params }) {
       <div class="page page-narrow city-sheet">
         <div class="muted">${country?.name} ${dest.region}</div>
         <h1 class="display-sm">${dest.name}</h1>
-        ${dest.intro ? html`<p class="lead">${dest.intro}</p>` : ''}
+        ${dest.intro ? html`<p class="lead" data-tr>${dest.intro}</p>` : ''}
         ${dest.good?.length ? html`${monthStrip(dest.good)}
         <div class="hint" style="margin-top:6px">진한 칸이 여행하기 좋은 달 (${seasonText(dest.good)})${dest.goodEstimated ? ' · 월별 날씨로 추정' : ''}</div>` : ''}
         <div id="clim-slot"></div>
@@ -65,7 +65,7 @@ export default async function city({ params }) {
           pop.innerHTML = String(html`${see.slice(0, 12).map((p) => html`
             <a class="spot spot-link" href="${p.url || '#'}" target="_blank" rel="noopener">
               <div class="spot-img">${p.photo ? html`<img src="${p.photo}" alt="" loading="lazy" onerror="this.remove()">` : ''}</div>
-              <div class="spot-name">${p.name}</div>
+              <div class="spot-name" data-tr>${p.name}</div>
               <div class="muted small">${p.typeLabel || ''}${p.rating ? ` · ★ ${p.rating}` : ''}</div>
             </a>`)}`);
         }).catch((err) => { pop.innerHTML = String(html`<p class="muted">${err.message}</p>`); });

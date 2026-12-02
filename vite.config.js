@@ -5,6 +5,7 @@ import { fetchHolidays, parseYear } from './server/holidays.js';
 import { fetchCountrySafety, parseIso } from './server/mofa.js';
 import { icsResponseBody, ICS_HEADERS } from './server/ics.js';
 import { resolveMapsLink } from './server/resolve.js';
+import { lookupFlight } from './server/flight.js';
 
 // 키를 따로 적어 두지 않아도 되게:
 //   1) .env 에 있으면 그 값
@@ -23,6 +24,7 @@ function resolveKeys(env) {
     // Supabase 주소·공개 키(anon)는 원래 브라우저에서 쓰는 값 — 데이터는 DB의 행 단위 보안(RLS)이 지킨다
     supabaseUrl: env.VITE_SUPABASE_URL || local.supabaseUrl || '',
     supabaseAnonKey: env.VITE_SUPABASE_ANON_KEY || local.supabaseAnonKey || '',
+    aerodatabox: env.AERODATABOX_KEY || local.aerodataboxKey || '',
   };
 }
 
@@ -43,6 +45,14 @@ function devApi(keys) {
         } catch (err) {
           send(502, { error: err.message });
         }
+      });
+      server.middlewares.use('/api/flight', async (req, res) => {
+        const u = new URL(req.originalUrl || req.url, 'http://x');
+        res.setHeader('content-type', 'application/json');
+        const key = process.env.AERODATABOX_KEY || keys.aerodatabox;
+        if (!key) { res.statusCode = 503; return res.end(JSON.stringify({ error: '편명 조회 키가 아직 없어요' })); }
+        try { res.end(JSON.stringify(await lookupFlight(u.searchParams.get('no'), u.searchParams.get('date'), key))); }
+        catch (err) { res.statusCode = 400; res.end(JSON.stringify({ error: err.message })); }
       });
       server.middlewares.use('/api/resolve', async (req, res) => {
         const u = new URL(req.originalUrl || req.url, 'http://x').searchParams.get('u');

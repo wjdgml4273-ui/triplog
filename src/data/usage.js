@@ -8,7 +8,7 @@ function read() {
     const u = JSON.parse(localStorage.getItem(KEY));
     if (u && u.month === month()) return u;
   } catch { /* 새로 시작 */ }
-  return { month: month(), map: 0, route: 0, place: 0 };
+  return { month: month(), map: 0, route: 0, place: 0, tr: 0 };
 }
 
 export function countUse(kind, n = 1) {
@@ -19,4 +19,4 @@ export function countUse(kind, n = 1) {
 
 export const usageThisMonth = () => read();
 
-export const FREE_CAPS = { map: 10000, route: 10000, place: 1000 };
+export const FREE_CAPS = { map: 10000, route: 10000, place: 1000, tr: 500000 };

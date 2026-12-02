@@ -198,8 +198,8 @@ async function fillCountry(root, country) {
         <li><a class="dest" href="#/city/${d.id}">
           ${d.image ? html`<img class="dest-ico dest-img" src="${d.image}" alt="" loading="lazy">` : html`<span class="dest-ico">${icon('wave', 28, 1.6)}</span>`}
           <span class="dest-body">
-            <span class="dest-title"><b>${d.name}</b><span class="muted small">${d.region}</span></span>
-            ${d.line ? html`<span class="dest-line">${d.line}</span>` : ''}
+            <span class="dest-title"><b data-tr>${d.name}</b><span class="muted small">${d.region}</span></span>
+            ${d.line ? html`<span class="dest-line" data-tr>${d.line}</span>` : ''}
             <span class="js-months" data-i="${dests.indexOf(d)}"></span>
           </span>
         </a></li>`)}

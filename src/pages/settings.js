@@ -47,7 +47,7 @@ export default async function settings({ user }) {
       <section class="card">
         <h2 class="h3">구글 지도 사용량 (이번 달, 이 기기)</h2>
         <dl class="kv">
-          ${[['place', '장소 검색'], ['map', '지도 띄우기'], ['route', '동선 계산']].map(([k, label]) => html`<div><dt>${label}</dt><dd><b class="num">${(usage[k] || 0).toLocaleString('ko-KR')}</b> / 무료 ${FREE_CAPS[k].toLocaleString('ko-KR')}회</dd></div>`)}
+          ${[['place', '장소 검색'], ['map', '지도 띄우기'], ['route', '동선 계산'], ['tr', '번역 (글자 수)']].map(([k, label]) => html`<div><dt>${label}</dt><dd><b class="num">${(usage[k] || 0).toLocaleString('ko-KR')}</b> / 무료 ${FREE_CAPS[k].toLocaleString('ko-KR')}회</dd></div>`)}
         </dl>
         <p class="hint">한도는 기능마다 매달 새로 채워져요. 장소 검색 결과는 30일, 사진은 계속 이 기기에 저장해 같은 걸 다시 부르지 않아요.</p>
       </section>

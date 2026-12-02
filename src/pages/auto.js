@@ -146,10 +146,10 @@ export default async function auto({ params, query }) {
         <div class="cand ${on ? 'is-on' : ''}" data-gid="${p.gid}">
           ${p.photo ? html`<img src="${p.photo}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'cand-noimg'}))">` : html`<span class="cand-noimg"></span>`}
           <span class="cand-body">
-            <b>${p.name}${isGem(p) ? html` <span class="tag-gem">숨은</span>` : ''}</b>
-            ${p.typeLabel ? html`<span class="muted small one-line">${p.typeLabel}</span>` : ''}
+            <b><span data-tr="name">${p.name}</span>${isGem(p) ? html` <span class="tag-gem">숨은</span>` : ''}</b>
+            ${p.typeLabel ? html`<span class="muted small one-line" data-tr>${p.typeLabel}</span>` : ''}
             ${p.rating ? html`<span class="muted small one-line"><span class="star">★</span> ${p.rating} · 리뷰 ${won(p.reviews)}</span>` : ''}
-            ${p.desc ? html`<span class="muted small cand-desc">${p.desc}</span>` : ''}
+            ${p.desc ? html`<span class="muted small cand-desc" data-tr>${p.desc}</span>` : ''}
             ${fromStay(p) != null ? html`<span class="small stay-km">🏨 숙소에서 ${travelHint(fromStay(p))}</span>` : ''}
             ${h ? html`<span class="small ${h === '쉬는 날' ? 'warn' : 'muted'}">${trip.start_date ? '첫날 ' : ''}영업 ${h}</span>` : ''}
             <span class="cand-links">
@@ -228,7 +228,7 @@ export default async function auto({ params, query }) {
             </span>
             ${near.length ? html`<ul class="near-list">${near.map((x) => html`
               <li data-gid="${x.gid}">
-                <span><b>${x.name}</b><span class="muted small">${x.km}km${x.rating ? html` · <span class="star">★</span> ${x.rating} (${won(x.reviews)})` : ''}${isGem(x) ? ' · 숨은' : ''}</span></span>
+                <span><b data-tr="name">${x.name}</b><span class="muted small">${x.km}km${x.rating ? html` · <span class="star">★</span> ${x.rating} (${won(x.reviews)})` : ''}${isGem(x) ? ' · 숨은' : ''}</span></span>
                 <button type="button" class="heart js-heart" aria-pressed="${wish.has(x.gid)}">${wish.has(x.gid) ? '♥' : '♡'}</button>
               </li>`)}</ul>` : html`<p class="muted">2.5km 안에서 찾지 못했어요.</p>`}
           </div>`);
@@ -286,7 +286,7 @@ export default async function auto({ params, query }) {
           found.innerHTML = String(html`<div class="card find-card">
             <div class="row-between"><b>찾은 곳 ${res.length}개 · 맞는 곳을 고르세요</b><button type="button" class="icon-btn icon-btn-sm js-x" aria-label="닫기">${icon('close', 16)}</button></div>
             <ul class="near-list">${res.slice(0, 6).map((p, i) => html`
-              <li><span><b>${p.name}</b><span class="muted small one-line">${[p.typeLabel, p.rating && `★${p.rating} · 리뷰 ${won(p.reviews)}`, p.km != null && `${dest.name}에서 ${p.km}km`].filter(Boolean).join(' · ')}</span>
+              <li><span><b data-tr="name">${p.name}</b><span class="muted small one-line">${[p.typeLabel, p.rating && `★${p.rating} · 리뷰 ${won(p.reviews)}`, p.km != null && `${dest.name}에서 ${p.km}km`].filter(Boolean).join(' · ')}</span>
                 ${p.address ? html`<span class="muted small one-line">${p.address}</span>` : ''}</span>
                 <button type="button" class="btn btn-small ${i === 0 ? 'btn-primary' : ''}" data-i="${i}">${wish.has(p.gid) ? '찜함' : '찜하기'}</button></li>`)}</ul>
             <p class="hint" style="margin-bottom:0">원하는 곳이 없으면 영어 이름으로 찾거나, 구글 지도 앱의 <b>공유 → 링크 복사</b>를 붙여 넣어 보세요.</p>

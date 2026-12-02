@@ -28,6 +28,8 @@ route('/journal', () => import('./pages/journal.js'));
 route('/settings', () => import('./pages/settings.js'));
 
 const app = document.getElementById('app');
+// 외국어 장소 이름·설명 자동 번역 ([data-tr] 표시가 붙은 글)
+import('./data/translate.js').then((m) => m.watchTranslate(app)).catch(() => {});
 let renderSeq = 0;
 
 // silent: 뒤에서 데이터가 바뀌어 같은 화면을 다시 그릴 때 (스크롤 유지, 로딩 표시 없음)

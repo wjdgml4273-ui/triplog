@@ -912,3 +912,8 @@ input.input::-webkit-datetime-edit { padding: 0; }
 .plan li.is-sel .leg-box, .plan li.is-sel .stop-body { outline: 2px solid var(--amber); outline-offset: 3px; border-radius: 10px; }
 .leg-dot { display: inline-block; width: 12px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .ap-pick { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; } .ap-pick .btn { justify-content: flex-start; text-align: left; white-space: normal; } .ap-pick .btn[aria-pressed="true"] { border-color: var(--sea); background: var(--sea-tint); }
+.tr-orig { display: block; font-size: 11px; font-weight: 500; color: var(--muted); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .stop-name .tr-orig { display: inline; margin-left: 6px; }
+.smart-input { height: auto; min-height: 76px; padding: 10px 12px; resize: vertical; font: 500 16px var(--font); }
+.smart-prev { margin-top: 10px; padding: 12px; border-radius: 12px; background: var(--sea-tint); }
+.smart-prev p { margin: 0 0 4px; overflow-wrap: anywhere; }
+.check-line { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
