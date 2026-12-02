@@ -10,7 +10,7 @@ import { haversineKm } from '../data/routes.js';
 import { hasMapsKey } from '../ui/gmap.js';
 import { stayPlan, stayNights, defaultRange } from '../data/stays.js';
 import { nearbyAirports, airportInfo, ensureTripAirport } from '../data/airports.js';
-import { parseFlightText, pdfToText, lookupFlight, looksLikeFlightNo } from '../data/ticket-parse.js';
+import { parseFlightText, parseStayText, pdfToText, lookupFlight, looksLikeFlightNo } from '../data/ticket-parse.js';
 import { BOOKING_KINDS, BOOKING_STATUS, listBookings, saveBooking, removeBooking, syncRefBooking, bookingDay, putBookingInDay } from '../data/bookings.js';
 
 const won = (n) => (n == null || n === '' ? '' : Number(n).toLocaleString('ko-KR'));
@@ -460,7 +460,22 @@ function stayTab(ctx) {
     </section>` : '';
   const cheapest = Math.min(...stays.map((s) => s.price_krw).filter(Boolean));
   const v = (k) => editing?.[k] ?? '';
+  const smart = editing ? '' : html`
+    <section class="card" id="stay-smart">
+      <h2 class="h3" style="margin-top:0">예약한 숙소 넣기</h2>
+      <p class="small muted" style="margin:0 0 8px">아고다·부킹닷컴·에어비앤비 같은 예약 확인 메일 내용을 붙여 넣거나 바우처 PDF를 올리면, 숙소·날짜·금액을 알아서 채워요.</p>
+      <form id="ss-form">
+        <textarea class="input smart-input" name="t" rows="3" placeholder="예약 확인 메일 내용 붙여넣기"></textarea>
+        <div class="row-gap" style="margin-top:8px">
+          <label class="btn btn-small">${icon('up', 18)}바우처 PDF<input type="file" accept="application/pdf" hidden id="ss-pdf"></label>
+          <button class="btn btn-primary btn-small" type="submit">읽기</button>
+          <span class="muted small" id="ss-file"></span>
+        </div>
+      </form>
+      <div id="ss-res"></div>
+    </section>`;
   return html`
+    ${smart}
     ${finder}
     ${timeline}
     <div class="stay-grid">
@@ -517,8 +532,109 @@ function stayTab(ctx) {
     </form>`;
 }
 
+// 숙소 예약 확인 메일 → 미리보기 → 이대로 넣기 (숙소 후보 + 정함 + 묵는 밤 + 예약 모음)
+function mountStaySmart(root, ctx, reload) {
+  const form = root.querySelector('#ss-form');
+  if (!form) return;
+  const { trip, stays, dest } = ctx;
+  const res = root.querySelector('#ss-res');
+  const pdfIn = root.querySelector('#ss-pdf');
+  let pdfFile = null;
+  pdfIn.addEventListener('change', () => {
+    pdfFile = pdfIn.files[0] || null;
+    root.querySelector('#ss-file').textContent = pdfFile ? pdfFile.name : '';
+    if (pdfFile) form.requestSubmit();
+  });
+  const dayDiff = (a, b) => Math.round((new Date(a) - new Date(b)) / 864e5);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = new FormData(form).get('t').trim();
+    if (!text && !pdfFile) return toast('예약 확인 메일 내용을 넣어 주세요');
+    res.innerHTML = '<p class="muted small">읽는 중…</p>';
+    const file = pdfFile;
+    try {
+      const body = file ? `${await pdfToText(file)}\n${text}` : text;
+      const r = parseStayText(body, { yearHint: Number((trip.start_date || localToday()).slice(0, 4)) });
+      if (!r.found) { res.innerHTML = String(html`<p class="small warn">숙소 정보를 찾지 못했어요. 메일 전체를 복사해 붙여 넣어 보세요.</p>`); return; }
+      const outside = trip.start_date && r.checkIn && (r.checkIn < trip.start_date || r.checkOut > trip.end_date);
+      res.innerHTML = String(html`
+        <div class="smart-prev">
+          <label class="field"><span class="field-label">숙소 이름</span><input class="input input-sm" id="ss-name" value="${r.name || ''}" placeholder="숙소 이름을 넣어 주세요"></label>
+          <div class="grid-form" style="margin-top:6px">
+            <label class="field"><span class="field-label">체크인</span><input class="input input-sm" type="date" id="ss-in" value="${r.checkIn || ''}"></label>
+            <label class="field"><span class="field-label">체크아웃</span><input class="input input-sm" type="date" id="ss-out" value="${r.checkOut || ''}"></label>
+            <label class="field"><span class="field-label">총 결제금액 (원)${r.total_krw ? '' : ' · 직접 넣어 주세요'}</span><input class="input input-sm" id="ss-total" inputmode="numeric" value="${r.total_krw ? won(r.total_krw) : ''}" placeholder="예: 312,540"></label>
+            <label class="field"><span class="field-label">예약 번호</span><input class="input input-sm" id="ss-conf" value="${r.confirmation || ''}"></label>
+          </div>
+          ${!trip.start_date || outside ? html`<label class="small check-line"><input type="checkbox" id="ss-dates" checked> 여행 날짜를 숙소 날짜에 맞춰 늘리기</label>` : ''}
+          <div class="row-gap" style="margin-top:8px"><button type="button" class="btn btn-primary btn-small" id="ss-ok">이대로 넣기</button><span class="muted small">틀린 칸은 여기서 바로 고치면 돼요</span></div>
+        </div>`);
+      root.querySelector('#ss-ok').addEventListener('click', async (ev) => {
+        const btn = ev.currentTarget;
+        const name = root.querySelector('#ss-name').value.trim();
+        const cin = root.querySelector('#ss-in').value, cout = root.querySelector('#ss-out').value;
+        const total = num(root.querySelector('#ss-total').value);
+        const conf = root.querySelector('#ss-conf').value.trim() || null;
+        if (!name) return toast('숙소 이름을 넣어 주세요');
+        if (!cin || !cout || cout <= cin) return toast('체크인·체크아웃 날짜를 확인해 주세요');
+        btn.disabled = true;
+        try {
+          // 여행 날짜: 없으면 숙소 날짜로, 벗어나면 (체크했을 때) 늘린다
+          let t = { ...trip };
+          if (!trip.start_date || root.querySelector('#ss-dates')?.checked) {
+            const start = !trip.start_date || cin < trip.start_date ? cin : trip.start_date;
+            const end = !trip.end_date || cout > trip.end_date ? cout : trip.end_date;
+            if (start !== trip.start_date || end !== trip.end_date) {
+              const patch = { start_date: start, end_date: end, nights: Math.max(1, dayDiff(end, start)) };
+              // 시작일이 앞당겨지면 이미 정한 숙소들의 '몇 박째'도 같이 민다
+              const shift = trip.start_date ? dayDiff(trip.start_date, start) : 0;
+              if (shift > 0) for (const x of stays.filter((x) => x.picked && x.night_from)) await store.patch('stays', x.id, { night_from: x.night_from + shift, night_to: (x.night_to || x.night_from) + shift });
+              await store.updateTrip(trip.id, patch);
+              t = { ...t, ...patch };
+            }
+          }
+          const n = Math.max(1, t.nights ?? dayDiff(t.end_date, t.start_date));
+          const from = Math.min(Math.max(1, dayDiff(cin, t.start_date) + 1), n);
+          const to = Math.min(Math.max(from, dayDiff(cout, t.start_date)), n);
+          const count = dayDiff(cout, cin);
+          // 이미 후보에 있는 숙소면 그걸 쓰고, 없으면 구글 지도에서 위치·사진을 찾아 새로 넣는다
+          const low = name.toLowerCase();
+          let st = stays.find((x) => x.name && (x.name.toLowerCase().includes(low) || low.includes(x.name.toLowerCase())));
+          if (!st) {
+            let h = null;
+            if (hasMapsKey()) h = (await findPlaces(name, dest).catch(() => []))[0] || null;
+            st = await store.insert('stays', { trip_id: trip.id, name, lat: h?.lat ?? null, lng: h?.lng ?? null, location: h?.address || null, url: h?.url || null, photo_url: h?.photo || null, picked: false });
+          }
+          // 같은 밤에 '정함'으로 돼 있던 다른 숙소(아직 예약 안 한 것)는 그 밤을 비워 준다
+          const booked = new Set((await store.list('bookings', trip.id)).map((b) => b.ref));
+          for (const x of stays.filter((x) => x.picked && x.id !== st.id && !booked.has(`stay:${x.id}`))) {
+            const xr = stayNights(x, n);
+            if (xr.to < from || xr.from > to) continue;
+            if (xr.from >= from && xr.to <= to) await store.patch('stays', x.id, { picked: false });
+            else if (xr.from < from) await store.patch('stays', x.id, { night_from: xr.from, night_to: from - 1 });
+            else await store.patch('stays', x.id, { night_from: to + 1, night_to: xr.to });
+          }
+          await store.patch('stays', st.id, { picked: true, night_from: from, night_to: to, ...(total ? { price_krw: Math.round(total / Math.max(count, 1)) } : {}) });
+          await syncRefBooking(t, `stay:${st.id}`, { kind: '숙소', title: st.name, status: '결제 완료', on_date: cin, at_time: null, price_krw: total, confirmation: conf, place_name: st.name, lat: st.lat ?? null, lng: st.lng ?? null, url: st.url || null });
+          if (file) await import('../data/files.js').then((m) => m.addDoc(trip.id, '숙소', file, file.name)).catch(() => {});
+          toast(`${st.name} 예약을 넣었어요 (${fmtShort(cin)} ~ ${fmtShort(cout)}, ${count}박)`);
+          const items = await store.getItinerary(trip.id);
+          if (items.length && confirm('숙소에 맞춰 일정을 다시 짤까요?')) return go(`/trip/${trip.id}/auto`);
+          reload();
+        } catch (err) {
+          toast(/column|schema/i.test(err.message) ? '숙소 저장 칸이 아직 없어요. update-2026-12b.sql을 실행해 주세요.' : err.message);
+          btn.disabled = false;
+        }
+      });
+    } catch (err) {
+      res.innerHTML = String(html`<p class="small warn">${err.message}</p>`);
+    } finally { pdfFile = null; pdfIn.value = ''; }
+  });
+}
+
 function mountStay(root, ctx, reload) {
   const { trip, stays } = ctx;
+  mountStaySmart(root, ctx, reload);
   const form = root.querySelector('#stay-form');
   // 구글 지도로 숙소 찾기 → 후보에 넣기
   const found = root.querySelector('#stay-found');

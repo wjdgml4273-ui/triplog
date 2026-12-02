@@ -145,3 +145,36 @@ export async function lookupFlight(no, date) {
 }
 
 export const looksLikeFlightNo = (s) => /^\s*([A-Z][A-Z0-9]|[0-9][A-Z])\s?\d{2,4}\s*$/i.test(String(s));
+
+// 숙소 예약 확인 메일(아고다·부킹닷컴·호텔스닷컴·에어비앤비·야놀자 등)에서
+//   숙소 이름, 체크인·체크아웃 날짜, 예약번호, 총액 찾기
+const STAY_WORD = /(hotel|resort|villa|villas|inn|hostel|suites?|lodge|residence|homestay|guest\s?house|bungalow|retreat|apartment|호텔|리조트|빌라|게스트하우스|호스텔|펜션|레지던스|풀빌라)/i;
+const NOT_NAME = /(예약|확인|확정|감사|안내|booking|confirm|reservation|receipt|영수증|결제|요금|price|total|check|체크|guest|투숙객|객실|room type|날짜|date|주소|address|전화|phone|정책|policy|취소|cancel|이메일|email|http)/i;
+
+export function parseStayText(raw, { yearHint = new Date().getFullYear() } = {}) {
+  const text = String(raw || '').replace(/ /g, ' ');
+  const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  // 이름: "숙소명: ○○" 같은 칸 → 없으면 호텔·리조트 단어가 든 짧은 줄
+  let name = (text.match(/(?:숙소\s*(?:명|이름)|호텔\s*(?:명|이름)|숙박\s*시설|property(?:\s*name)?|hotel(?:\s*name)?|accommodation|listing)\s*[:：]\s*(.+)/i) || [])[1]?.trim() || null;
+  if (!name) name = lines.find((l) => l.length <= 70 && STAY_WORD.test(l) && !NOT_NAME.test(l)) || null;
+  if (name) name = name.replace(/\s*[|·•\-–]\s*(아고다|agoda|booking\.com|부킹닷컴|호텔스닷컴|hotels\.com|expedia|익스피디아|트립닷컴|trip\.com|에어비앤비|airbnb).*$/i, '').replace(/^\[.*?\]\s*/, '').trim() || null;
+
+  const dates = findDates(text, yearHint);
+  const near = (re) => {
+    const m = re.exec(text);
+    if (!m) return null;
+    return dates.find((d) => d.at >= m.index && d.at - m.index < 80)?.iso || null;
+  };
+  let checkIn = near(/(체크\s*인|입실|check[\s-]?in|arrival|도착일)/i);
+  let checkOut = near(/(체크\s*아웃|퇴실|check[\s-]?out|departure|출발일)/i);
+  const uniq = [...new Set(dates.map((d) => d.iso))].sort();
+  if (!checkIn && uniq.length >= 2) checkIn = uniq[0];
+  if (!checkOut && uniq.length >= 2) checkOut = uniq.find((d) => d > (checkIn || '')) || null;
+  if (checkIn && checkOut && checkOut <= checkIn) checkOut = null;
+
+  const conf = (text.match(/(?:예약\s*번호|확인\s*번호|예약\s*코드|booking\s*(?:id|number|no\.?|reference|ref\.?|code)|confirmation\s*(?:number|no\.?|code|#)|reservation\s*(?:id|number|no\.?|code)|itinerary\s*(?:number|no\.?))\s*[:#]?\s*([A-Z0-9][A-Z0-9.\-]{4,19})/i) || [])[1]?.replace(/[.\-]+$/, '') || null;
+  const priceM = text.match(/(?:총\s*(?:결제\s*)?(?:금액|요금|액)|결제\s*(?:금액|완료\s*금액)|최종\s*결제|합계|total(?:\s*(?:price|amount|charge|cost))?|amount\s*paid)\s*[:]?\s*(?:KRW|₩|원)?\s*([\d,]{4,})\s*(?:원|KRW)?/i);
+  const total = priceM ? Number(priceM[1].replace(/,/g, '')) : null;
+  const nights = checkIn && checkOut ? Math.round((new Date(checkOut) - new Date(checkIn)) / 864e5) : null;
+  return { found: !!(name || (checkIn && checkOut)), name, checkIn, checkOut, nights, confirmation: conf, total_krw: total };
+}
