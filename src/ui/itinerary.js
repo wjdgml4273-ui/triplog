@@ -74,7 +74,7 @@ export function itineraryList(items, { links = false, rainy = false, mealSwap = 
             <div>
               <div class="stop-title">
                 <span class="badge ${cls}" aria-label="${it.tag || ''}">${cls === 'b-move' ? icon('trips', 12, 2.2) : label}</span>
-                <span class="stop-name">${it.name}</span>
+                <span class="stop-name" data-tr="name">${it.name}</span>
               </div>
               ${it.note ? html`<div class="stop-note">${it.note}</div>` : ''}
               ${it.rain ? html`<div class="stop-rain ${rainy ? 'is-on' : ''}">${icon('rain', 14, 2)}비 오면: ${it.rain}</div>` : ''}
