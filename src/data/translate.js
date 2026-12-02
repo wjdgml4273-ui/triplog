@@ -62,14 +62,13 @@ async function translateIn(root) {
     // 번역 못 했으면 표시를 지워서 다음 화면 변화 때 다시 시도
     if (!out[i] || out[i] === src[i]) { el.removeAttribute('data-tr-done'); return; }
     if (!el.isConnected) return;
-    el.title = src[i];
     if (el.dataset.tr === 'name') {
-      el.textContent = out[i];
+      // 이름은 고유명사라 그대로 두고(현지에서 쓰는 이름), 뜻만 아래에 작게
       const s = document.createElement('small');
       s.className = 'tr-orig';
-      s.textContent = src[i];
+      s.textContent = out[i];
       el.appendChild(s);
-    } else el.textContent = out[i];
+    } else { el.title = src[i]; el.textContent = out[i]; }
   });
 }
 

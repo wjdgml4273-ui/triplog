@@ -65,7 +65,7 @@ export default async function city({ params }) {
           pop.innerHTML = String(html`${see.slice(0, 12).map((p) => html`
             <a class="spot spot-link" href="${p.url || '#'}" target="_blank" rel="noopener">
               <div class="spot-img">${p.photo ? html`<img src="${p.photo}" alt="" loading="lazy" onerror="this.remove()">` : ''}</div>
-              <div class="spot-name" data-tr>${p.name}</div>
+              <div class="spot-name" data-tr="name">${p.name}</div>
               <div class="muted small">${p.typeLabel || ''}${p.rating ? ` · ★ ${p.rating}` : ''}</div>
             </a>`)}`);
         }).catch((err) => { pop.innerHTML = String(html`<p class="muted">${err.message}</p>`); });

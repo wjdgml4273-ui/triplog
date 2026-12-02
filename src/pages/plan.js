@@ -205,10 +205,10 @@ function flightTab(ctx) {
     <section class="card">
       <h2 class="h3">가격 찾아보기</h2>
       <p class="small muted" style="margin:0">출발: <b style="color:var(--ink)">${ctx.origin.name || ctx.origin.label}</b> · ${ctx.origin.basis}${ctx.origin.fixed ? '' : html` · <a href="#/settings">바꾸기</a>`}</p>
-      <p class="small muted" style="margin:4px 0 0">도착: <b style="color:var(--ink)"><span data-tr>${ctx.destAp ? ctx.destAp.name : ''}</span> ${ctx.destAp ? `(${ctx.destAp.code})` : (ctx.trip.airport || '찾는 중')}</b>${ctx.apOptions.length > (ctx.apWrong ? 0 : 1) ? html` · <button type="button" class="link-btn small" id="ap-change">다른 공항</button>` : ''}</p>
+      <p class="small muted" style="margin:4px 0 0">도착: <b style="color:var(--ink)"><span data-tr="name">${ctx.destAp ? ctx.destAp.name : ''}</span> ${ctx.destAp ? `(${ctx.destAp.code})` : (ctx.trip.airport || '찾는 중')}</b>${ctx.apOptions.length > (ctx.apWrong ? 0 : 1) ? html` · <button type="button" class="link-btn small" id="ap-change">다른 공항</button>` : ''}</p>
       ${ctx.apWrong ? html`<p class="small warn" style="margin:6px 0 0">이 공항은 ${ctx.dest?.name || '여행지'}에서 ${ctx.apFar.toLocaleString('ko-KR')}km 떨어져 있어요. 아래에서 맞는 공항을 골라 주세요.</p>` : ''}
       ${ctx.apOptions.length ? html`<div class="ap-pick" id="ap-pick" ${ctx.apWrong ? '' : 'hidden'}>
-        ${ctx.apOptions.map((a) => html`<button type="button" class="btn btn-small js-ap-pick" data-code="${a.code}" aria-pressed="${a.code === (ctx.trip.airport || ctx.dest?.airport)}"><span data-tr>${a.name}</span> (${a.code})<span class="muted small"> · ${a.km}km</span></button>`)}
+        ${ctx.apOptions.map((a) => html`<button type="button" class="btn btn-small js-ap-pick" data-code="${a.code}" aria-pressed="${a.code === (ctx.trip.airport || ctx.dest?.airport)}"><span data-tr="name">${a.name}</span> (${a.code})<span class="muted small"> · ${a.km}km</span></button>`)}
       </div>` : ''}
       <div style="height:12px"></div>
       ${links ? html`<div class="link-row">${links.map((l) => html`<a class="btn btn-small" href="${l.url}" target="_blank" rel="noopener">${l.name}</a>`)}</div>
