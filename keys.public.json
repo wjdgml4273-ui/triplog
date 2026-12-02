@@ -1,0 +1,6 @@
+{
+  "_설명": "브라우저에서 쓰는 공개용 키 (구글 지도 키는 사이트 주소로 제한, Supabase anon 키는 원래 공개용). 비밀 키는 여기 넣지 않는다.",
+  "googleMapsKey": "AIzaSyDzFI7vIN_oMV_6o4q1CjJ_1Y8pHWdpcIM",
+  "supabaseUrl": "https://ajwozitblukcufazifst.supabase.co",
+  "supabaseAnonKey": "sb_publishable_0gmdT_xQpriy7iV9T8Ledw_K7acFw75"
+}

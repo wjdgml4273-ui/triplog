@@ -1,0 +1,12 @@
+name = "triplog-keepalive"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+# 주소(workers.dev)는 안 만든다 — 정해진 시간에 혼자 도는 것만 필요해서 (주소를 쓰려면 계정에 하위 도메인 등록이 필요함)
+workers_dev = false
+preview_urls = false
+
+# 매일 한국 시간 새벽 3시 (UTC 18시)
+[triggers]
+crons = ["0 18 * * *"]
+
+# SUPABASE_URL·SUPABASE_ANON_KEY는 배포.bat이 keys.local.json에서 읽어 넣는다 (파일에 적지 않음)
