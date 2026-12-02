@@ -65,10 +65,12 @@ async function translateIn(root) {
     if (!out[i] || out[i] === src[i]) { el.removeAttribute('data-tr-done'); return; }
     if (!el.isConnected) return;
     if (el.dataset.tr === 'name') {
-      // 이름은 고유명사라 그대로 두고(현지에서 쓰는 이름), 뜻만 아래에 작게
+      // 한글 이름을 크게, 현지 이름은 아래에 작게 (기사님께 보여 줄 때·지도 검색용)
+      el.title = src[i];
+      el.textContent = out[i];
       const s = document.createElement('small');
       s.className = 'tr-orig';
-      s.textContent = out[i];
+      s.textContent = src[i];
       el.appendChild(s);
     } else { el.title = src[i]; el.textContent = out[i]; }
   });
