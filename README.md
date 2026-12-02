@@ -206,3 +206,7 @@ workers/keepalive/       Supabase 일시정지 방지 (매일 새벽 3시)
 ## 다음
 
 - 배포: Cloudflare Pages + Supabase 연결 (폰 설치, 여러 기기 같은 데이터)
+
+## 배포
+
+`main`에 올리면 GitHub Actions가 Cloudflare Pages(triplog)에 자동 배포합니다. 배포.bat은 GitHub 없이 PC에서 직접 올릴 때만 씁니다.
