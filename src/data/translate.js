@@ -6,7 +6,7 @@ import { env } from '../config.js';
 import { countUse } from './usage.js';
 
 const KEY = 'triplog:tr:v1';
-const OFF = 'triplog:tr-off';
+const OFF = 'triplog:tr-off2'; // 예전 1시간 막힘 기록은 무시
 const HANGUL = /[가-힣]/;
 let memo = null;
 const load = () => { if (!memo) { try { memo = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { memo = {}; } } return memo; };
