@@ -4,8 +4,10 @@
 //   번역 API가 꺼져 있으면(403 등) 조용히 원문 그대로 둔다.
 import { env } from '../config.js';
 import { countUse } from './usage.js';
+import { koNames } from './ko-names.js';
 
-const KEY = 'triplog:tr:v1';
+const KEY = 'triplog:tr:v2'; // v2: 한국식 지명 사전 적용
+try { localStorage.removeItem('triplog:tr:v1'); } catch { /* */ }
 const OFF = 'triplog:tr-off2'; // 예전 1시간 막힘 기록은 무시
 const HANGUL = /[가-힣]/;
 let memo = null;
@@ -30,7 +32,7 @@ export async function translateMany(texts) {
       try {
         const r = await fetch(`https://translation.googleapis.com/language/translate/v2?key=${env.googleMapsKey}`, {
           method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ q: part, target: 'ko', format: 'text' }),
+          body: JSON.stringify({ q: part.map(koNames), target: 'ko', format: 'text' }),
         });
         if (!r.ok) {
           // 막혔으면 잠깐 쉬었다 다시 (켜자마자 바로 되도록 5분만)
