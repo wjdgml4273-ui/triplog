@@ -9,6 +9,7 @@ import { nearbyStays, textSearch, findPlaces, isMapsLink, placeFromMapsLink, tra
 import { haversineKm } from '../data/routes.js';
 import { hasMapsKey } from '../ui/gmap.js';
 import { stayPlan, stayNights, defaultRange } from '../data/stays.js';
+import { nearbyAirports, airportInfo, ensureTripAirport } from '../data/airports.js';
 import { BOOKING_KINDS, BOOKING_STATUS, listBookings, saveBooking, removeBooking, syncRefBooking, bookingDay, putBookingInDay } from '../data/bookings.js';
 
 const won = (n) => (n == null || n === '' ? '' : Number(n).toLocaleString('ko-KR'));
@@ -52,7 +53,14 @@ export default async function plan({ params, query }) {
   const people = trip.travelers || 1;
   const nights = trip.nights ?? 4;
   const origin = originFor(trip, flights);
-  const ctx = { trip, dest, people, nights, flights, stays, budgets, query, origin, spots, bookings };
+  // 도착 공항이 없으면 여행지에서 가까운 곳으로 자동
+  await ensureTripAirport(trip, dest, store);
+  const destAp = tab === 'flight' ? await airportInfo(trip.airport || dest?.airport) : null;
+  const apOptions = tab === 'flight' && dest?.lat != null ? await nearbyAirports(dest.lat, dest.lng) : [];
+  // 여행지에서 너무 먼 공항이 들어가 있으면 (예: 발리 여행에 푸꾸옥 공항) 알려 주고 바꿀 목록을 펼친다
+  const apFar = destAp && dest?.lat != null ? Math.round(haversineKm(dest, destAp)) : null;
+  const apWrong = apFar != null && apFar > 300;
+  const ctx = { trip, dest, people, nights, flights, stays, budgets, query, origin, spots, bookings, destAp, apOptions, apWrong, apFar };
 
   const body = html`
     <div class="page page-wide-cards">
@@ -114,7 +122,9 @@ function bookForm(ctx, f) {
       <form id="book-form" class="stack">
         <div class="grid-form">
           <label class="field"><span class="field-label">출발 공항</span><select class="input input-sm" name="from_airport">${opts.map((c) => html`<option ${c === from ? 'selected' : ''}>${c}</option>`)}</select></label>
-          <label class="field"><span class="field-label">도착 공항 코드</span><input class="input input-sm" name="to_airport" maxlength="3" value="${to}" placeholder="예: PQC" required style="text-transform:uppercase"></label>
+          <label class="field"><span class="field-label">도착 공항</span>${ctx.apOptions?.length
+            ? html`<select class="input input-sm" name="to_airport">${[...new Set([to, ...ctx.apOptions.map((a) => a.code)].filter(Boolean))].map((c) => { const a = ctx.apOptions.find((x) => x.code === c); return html`<option value="${c}" ${c === to ? 'selected' : ''}>${a ? `${a.name} (${c})` : c}</option>`; })}</select>`
+            : html`<input class="input input-sm" name="to_airport" maxlength="3" value="${to}" style="text-transform:uppercase">`}</label>
           <label class="field"><span class="field-label">예약 번호 (선택)</span><input class="input input-sm" name="confirmation" value="${v('confirmation')}"></label>
         </div>
         <fieldset class="grid-form"><legend class="field-label">가는 편 · ${trip.start_date ? fmtShort(f.depart_date || trip.start_date) : '출발일'}</legend>
@@ -178,16 +188,17 @@ function flightTab(ctx) {
       </section>` : ''}
     <section class="card">
       <h2 class="h3">가격 찾아보기</h2>
-      <p class="small muted" style="margin-top:0">출발: <b style="color:var(--ink)">${ctx.origin.name || ctx.origin.label}</b> · ${ctx.origin.basis}${ctx.origin.fixed ? '' : html` · <a href="#/settings">바꾸기</a>`}</p>
+      <p class="small muted" style="margin:0">출발: <b style="color:var(--ink)">${ctx.origin.name || ctx.origin.label}</b> · ${ctx.origin.basis}${ctx.origin.fixed ? '' : html` · <a href="#/settings">바꾸기</a>`}</p>
+      <p class="small muted" style="margin:4px 0 0">도착: <b style="color:var(--ink)">${ctx.destAp ? `${ctx.destAp.name} (${ctx.destAp.code})` : (ctx.trip.airport || '찾는 중')}</b>${ctx.apOptions.length > (ctx.apWrong ? 0 : 1) ? html` · <button type="button" class="link-btn small" id="ap-change">다른 공항</button>` : ''}</p>
+      ${ctx.apWrong ? html`<p class="small warn" style="margin:6px 0 0">이 공항은 ${ctx.dest?.name || '여행지'}에서 ${ctx.apFar.toLocaleString('ko-KR')}km 떨어져 있어요. 아래에서 맞는 공항을 골라 주세요.</p>` : ''}
+      ${ctx.apOptions.length ? html`<div class="ap-pick" id="ap-pick" ${ctx.apWrong ? '' : 'hidden'}>
+        ${ctx.apOptions.map((a) => html`<button type="button" class="btn btn-small js-ap-pick" data-code="${a.code}" aria-pressed="${a.code === (ctx.trip.airport || ctx.dest?.airport)}">${a.name} (${a.code})<span class="muted small"> · ${a.km}km</span></button>`)}
+      </div>` : ''}
+      <div style="height:12px"></div>
       ${links ? html`<div class="link-row">${links.map((l) => html`<a class="btn btn-small" href="${l.url}" target="_blank" rel="noopener">${l.name}</a>`)}</div>
         <p class="hint">날짜·인원이 채워진 검색 화면이 열려요. 실시간 최저가 자동 검색은 무료 API가 없어 링크로 대신해요. 본 가격을 아래에 적어 두면 추이가 쌓여요.</p>`
         : !(ctx.trip.airport || ctx.dest?.airport) ? '' : html`<p class="muted" style="margin:0">출발일을 정하면 날짜가 채워진 검색 링크가 생겨요.</p>`}
-      ${ctx.trip.airport || ctx.dest?.airport ? '' : html`
-        <form id="airport-form" class="inline-form">
-          <label class="field"><span class="field-label">도착 공항 코드</span><input class="input input-sm" name="airport" maxlength="3" placeholder="예: PQC" required style="text-transform:uppercase;width:120px"></label>
-          <button class="btn btn-small" type="submit">저장</button>
-          <span class="hint" style="margin:0">이 여행지는 공항 정보가 없어요. 3글자 공항 코드를 넣으면 검색 링크가 생겨요.</span>
-        </form>`}
+
     </section>
 
     <section class="card">
@@ -223,11 +234,12 @@ function mountFlight(root, ctx, reload) {
     .map((f) => ({ x: f.checked_at.slice(0, 10), y: f.price_krw, note: f.airline }));
   mountLineChart(root.querySelector('#flight-chart'), pts, { format: (v) => `${won(v)}원`, label: (p) => fmtShort(p.x) });
 
-  root.querySelector('#airport-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    await store.updateTrip(trip.id, { airport: new FormData(e.target).get('airport').trim().toUpperCase() });
+  root.querySelector('#ap-change')?.addEventListener('click', () => { const p = root.querySelector('#ap-pick'); p.hidden = !p.hidden; });
+  root.querySelectorAll('.js-ap-pick').forEach((b) => b.addEventListener('click', async () => {
+    await store.updateTrip(trip.id, { airport: b.dataset.code });
+    toast(`도착 공항을 ${b.dataset.code}(으)로 바꿨어요`);
     reload();
-  });
+  }));
   root.querySelector('#book-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = ctx.query.get('book');

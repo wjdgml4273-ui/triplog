@@ -911,3 +911,4 @@ input.input::-webkit-datetime-edit { padding: 0; }
 .plan li.leg[data-leg], .plan li.stop[data-stop] { cursor: pointer; }
 .plan li.is-sel .leg-box, .plan li.is-sel .stop-body { outline: 2px solid var(--amber); outline-offset: 3px; border-radius: 10px; }
 .leg-dot { display: inline-block; width: 12px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.ap-pick { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; } .ap-pick .btn { justify-content: flex-start; text-align: left; white-space: normal; } .ap-pick .btn[aria-pressed="true"] { border-color: var(--sea); background: var(--sea-tint); }

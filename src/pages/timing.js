@@ -78,6 +78,7 @@ export default async function timing({ params, query }) {
   const trip = await store.getTrip(params.id);
   if (!trip) throw new Error('여행을 찾을 수 없어요.');
   const dest = { ...(await tripDest(trip)) };
+  await (await import('../data/airports.js')).ensureTripAirport(trip, dest, store);
   if (trip.airport) dest.airport = trip.airport;
   const [options, climate, flights] = await Promise.all([
     store.listDateOptions(trip.id),

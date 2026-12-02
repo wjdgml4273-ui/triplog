@@ -257,6 +257,8 @@ export async function createTripFromPlan(destId, { startDate = null, nights, goo
     end_date: startDate ? addDays(startDate, n) : null,
   });
   if (plan) await store.addItineraryItems(planToItems(plan, trip.id, user?.id));
+  // 도착 공항: 여행지에서 가장 가까운 공항을 자동으로 (사용자가 코드를 몰라도 되게)
+  await import('./airports.js').then((m) => m.ensureTripAirport(trip, trip.destination, store)).catch(() => {});
   return trip;
 }
 
