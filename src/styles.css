@@ -917,3 +917,4 @@ input.input::-webkit-datetime-edit { padding: 0; }
 .smart-prev { margin-top: 10px; padding: 12px; border-radius: 12px; background: var(--sea-tint); }
 .smart-prev p { margin: 0 0 4px; overflow-wrap: anywhere; }
 .check-line { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.stay-grid .cand-links { align-items: flex-start; gap: 8px; flex-direction: column; }

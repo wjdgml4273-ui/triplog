@@ -159,8 +159,8 @@ export async function nearbyFood(p, kind = 'eat') {
 }
 
 // 숙소 후보: 기준점 근처 호텔·리조트
-export async function nearbyStays(center, name) {
-  const list = await textSearch(`hotels and resorts in ${name}`, { near: center, radius: 6000, max: 15 });
+export async function nearbyStays(center, name, radius = 6000) {
+  const list = await textSearch(`hotels and resorts in ${name}`, { near: center, radius, max: 20 });
   return list.filter((p) => /lodging|hotel|resort|hostel|guest_house|bed_and_breakfast/.test([p.type, ...(p.types || [])].join(' ')));
 }
 

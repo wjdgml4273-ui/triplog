@@ -528,13 +528,28 @@ function mountStay(root, ctx, reload) {
     found.innerHTML = '<p class="muted">찾는 중…</p>';
     const center = found.dataset.center ? JSON.parse(found.dataset.center) : (ctx.dest?.lat != null ? { lat: ctx.dest.lat, lng: ctx.dest.lng } : null);
     try {
-      const list = (await nearbyStays(center, ctx.dest?.name_en || ctx.dest?.name))
-        .map((h) => ({ ...h, avg: avgKm(h, ctx.spots), fromC: center ? haversineKm(center, h) : 0 }))
-        .sort((a, b) => (a.avg ?? a.fromC) - (b.avg ?? b.fromC)).slice(0, 8);
+      // 찜한 곳들이 퍼져 있는 만큼 넓게 찾고(6~20km), 평점 낮거나 리뷰 적은 곳은 뒤로
+      const spread = center && ctx.spots.length ? Math.max(...ctx.spots.map((p) => haversineKm(center, p))) : 0;
+      const raw = (await nearbyStays(center, ctx.dest?.name_en || ctx.dest?.name, Math.min(20000, Math.max(6000, spread * 1000))))
+        .map((h) => ({ ...h, avg: avgKm(h, ctx.spots), fromC: center ? haversineKm(center, h) : 0 }));
+      const good = (h) => (h.rating || 0) >= 4.0 && (h.reviews || 0) >= 50;
+      const list = raw.sort((a, b) => (good(b) - good(a)) || ((a.avg ?? a.fromC) - (b.avg ?? b.fromC))).slice(0, 10);
       const has = new Set(stays.map((x) => x.name));
-      found.innerHTML = String(html`<ul class="near-list" style="margin-top:10px">${list.map((h, i) => html`
-        <li><span><b data-tr="name">${h.name}</b><span class="muted small">${h.rating ? html`<span class="star">★</span> ${h.rating} (${h.reviews}) · ` : ''}${h.avg != null ? `찜한 곳까지 평균 ${h.avg}km` : h.address}</span></span>
-        ${has.has(h.name) ? html`<span class="tag-ok tag-xs">후보</span>` : html`<button type="button" class="btn btn-small" data-i="${i}">후보에 넣기</button>`}</li>`)}</ul>
+      found.innerHTML = String(html`
+        <p class="small muted" style="margin:12px 0 0">${ctx.spots.length ? `찜한 ${ctx.spots.length}곳까지 평균 거리가 가까운 순` : '여행지 중심에서 가까운 순'} · 평점 4.0 이상·리뷰 50개 이상을 먼저 보여 줘요.</p>
+        <div class="cand-grid stay-grid">${list.map((h, i) => html`
+          <div class="cand">
+            ${h.photo ? html`<img src="${h.photo}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'cand-noimg'}))">` : html`<span class="cand-noimg"></span>`}
+            <span class="cand-body">
+              <b><span data-tr="name">${h.name}</span></b>
+              ${h.rating ? html`<span class="muted small one-line"><span class="star">★</span> ${h.rating} · 리뷰 ${won(h.reviews)}</span>` : ''}
+              <span class="small stay-km">${h.avg != null ? `찜한 곳까지 평균 ${travelHint(h.avg)}` : h.address || ''}</span>
+              <span class="cand-links">
+                ${h.url ? html`<a class="small" href="${h.url}" target="_blank" rel="noopener">구글 지도에서 보기 (사진·리뷰)</a>` : ''}
+                ${has.has(h.name) ? html`<span class="tag-ok tag-xs">후보에 있음</span>` : html`<button type="button" class="btn btn-small" data-i="${i}">후보에 넣기</button>`}
+              </span>
+            </span>
+          </div>`)}</div>
         <p class="hint">가격은 위 예약 사이트에서 확인해 후보 카드에 적어 두세요.</p>`);
       found.querySelectorAll('button[data-i]').forEach((b) => b.addEventListener('click', async () => {
         const h = list[Number(b.dataset.i)];
