@@ -15,6 +15,9 @@ import { BOOKING_KINDS, BOOKING_STATUS, listBookings, saveBooking, removeBooking
 
 const won = (n) => (n == null || n === '' ? '' : Number(n).toLocaleString('ko-KR'));
 const man = (n) => (n >= 10000 ? `${(Math.round(n / 1000) / 10).toLocaleString('ko-KR')}만원` : `${won(n)}원`);
+// 예약한 항공권 총액: 실제 결제한 총액(memo에 total=…)이 있으면 그 값, 없으면 1인 가격 × 인원
+const flightTotal = (f, people) => { const m = /total=(\d+)/.exec(f?.memo || ''); return m ? Number(m[1]) : f?.price_krw ? f.price_krw * Math.max(people, 1) : null; };
+const withTotal = (memo, total) => [String(memo || '').replace(/\s*total=\d+/, '').trim(), total ? `total=${total}` : ''].filter(Boolean).join(' ');
 const num = (v) => { const d = String(v ?? '').replace(/[^\d]/g, ''); return d ? Number(d) : null; };
 const ymd = (s) => s.replaceAll('-', '');
 const today = () => localToday();
@@ -127,6 +130,7 @@ function bookForm(ctx, f) {
             ? html`<select class="input input-sm" name="to_airport">${[...new Set([to, ...ctx.apOptions.map((a) => a.code)].filter(Boolean))].map((c) => { const a = ctx.apOptions.find((x) => x.code === c); return html`<option value="${c}" ${c === to ? 'selected' : ''}>${a ? `${a.name} (${c})` : c}</option>`; })}</select>`
             : html`<input class="input input-sm" name="to_airport" maxlength="3" value="${to}" style="text-transform:uppercase">`}</label>
           <label class="field"><span class="field-label">예약 번호 (선택)</span><input class="input input-sm" name="confirmation" value="${v('confirmation')}"></label>
+          <label class="field"><span class="field-label">총 결제금액 (${ctx.people}명, 원)</span><input class="input input-sm" name="total" inputmode="numeric" value="${flightTotal(f, ctx.people) ? won(flightTotal(f, ctx.people)) : ''}" placeholder="예: 470,450"></label>
         </div>
         <fieldset class="grid-form"><legend class="field-label">가는 편 · ${trip.start_date ? fmtShort(f.depart_date || trip.start_date) : '출발일'}</legend>
           <label class="field"><span class="field-label">편명</span><input class="input input-sm" name="out_flight_no" value="${v('out_flight_no')}" placeholder="예: VJ975" style="text-transform:uppercase"></label>
@@ -147,7 +151,7 @@ function bookForm(ctx, f) {
 function flightBooking({ trip, people, origin }, f) {
   return {
     kind: '항공', title: `${f.from_airport || origin.iata} → ${f.to_airport || trip.airport || ''} ${f.airline || ''}`.trim(),
-    status: '결제 완료', price_krw: f.price_krw ? f.price_krw * people : null, confirmation: f.confirmation || null,
+    status: '결제 완료', price_krw: flightTotal(f, people), confirmation: f.confirmation || null,
     on_date: f.depart_date || trip.start_date, at_time: f.out_depart_time || null,
   };
 }
@@ -197,8 +201,8 @@ function flightTab(ctx) {
       </section>`}
     ${booked && !booking ? html`
       <section class="card card-accent">
-        <div class="row-between"><h2 class="h3" style="margin:0">예약한 항공편</h2><a class="link-btn" href="#/trip/${ctx.trip.id}/plan?tab=flight&book=${booked.id}">편명·시각 ${booked.out_arrive_time ? '수정' : '넣기'}</a></div>
-        <p style="margin:8px 0 0">${booked.from_airport || ctx.origin.iata} → ${booked.to_airport || ctx.trip.airport || '?'} · ${booked.airline || ''}${booked.confirmation ? ` · 예약번호 ${booked.confirmation}` : ''}</p>
+        <div class="row-between"><h2 class="h3" style="margin:0">예약한 항공편</h2><a class="link-btn" href="#/trip/${ctx.trip.id}/plan?tab=flight&book=${booked.id}">편명·시각·금액 수정</a></div>
+        <p style="margin:8px 0 0">${booked.from_airport || ctx.origin.iata} → ${booked.to_airport || ctx.trip.airport || '?'} · ${booked.airline || ''}${booked.confirmation ? ` · 예약번호 ${booked.confirmation}` : ''}${flightTotal(booked, people) ? ` · 총 ${won(flightTotal(booked, people))}원` : ''}</p>
         ${booked.out_arrive_time ? html`<p class="muted small" style="margin:4px 0 0">가는 편 ${[booked.out_flight_no, [booked.out_depart_time, booked.out_arrive_time].filter(Boolean).join(' → ')].filter(Boolean).join(' ')}${booked.ret_depart_time ? ` · 오는 편 ${[booked.ret_flight_no, [booked.ret_depart_time, booked.ret_arrive_time].filter(Boolean).join(' → ')].filter(Boolean).join(' ')}` : ''}</p>`
           : html`<p class="hint" style="margin:4px 0 0">편명과 시각을 넣으면 첫날·마지막 날 일정이 비행기 시간에 맞춰져요.</p>`}
       </section>` : ''}
@@ -287,7 +291,8 @@ function mountSmart(root, ctx, reload) {
         <div class="smart-prev">
           <p><b>가는 편</b> ${legLine(r.out)}</p>
           ${r.ret ? html`<p><b>오는 편</b> ${legLine(r.ret)}</p>` : html`<p class="muted small">오는 편은 못 찾았어요 (편도이거나 메일에 없음).</p>`}
-          <p class="small muted">${[r.airline, r.confirmation && `예약번호 ${r.confirmation}`, r.total_krw && `총액 ${won(r.total_krw)}원`].filter(Boolean).join(' · ') || '항공사·예약번호는 못 찾았어요'}</p>
+          <p class="small muted">${[r.airline, r.confirmation && `예약번호 ${r.confirmation}`].filter(Boolean).join(' · ') || '항공사·예약번호는 못 찾았어요'}</p>
+          <label class="field" style="margin-top:6px"><span class="field-label">총 결제금액 (${people}명, 원)${r.total_krw ? '' : ' · 메일에 없어서 직접 넣어 주세요'}</span><input class="input input-sm" id="smart-total" inputmode="numeric" value="${r.total_krw ? won(r.total_krw) : ''}" placeholder="예: 470,450"></label>
           ${datesDiffer || (!trip.start_date && r.out.date) ? html`<label class="small check-line"><input type="checkbox" id="smart-dates" checked> 여행 날짜를 항공권에 맞추기 (${fmtShort(r.out.date)}${r.ret?.date ? ` ~ ${fmtShort(r.ret.date)}` : ''})</label>` : ''}
           <div class="row-gap" style="margin-top:8px">
             <button type="button" class="btn btn-primary btn-small" id="smart-ok">이대로 넣기</button>
@@ -296,10 +301,11 @@ function mountSmart(root, ctx, reload) {
         </div>`);
       root.querySelector('#smart-ok').addEventListener('click', async (ev) => {
         ev.currentTarget.disabled = true;
+        r.total_krw = num(root.querySelector('#smart-total').value) || null;
         const row = {
           trip_id: trip.id, airline: r.airline || [r.out.flight_no, r.ret?.flight_no].filter(Boolean).join(' / '),
           price_krw: r.total_krw ? Math.round(r.total_krw / Math.max(people, 1)) : null, checked_at: new Date().toISOString(), booked: true,
-          depart_date: r.out.date || trip.start_date, return_date: r.ret?.date || trip.end_date, memo: 'smart',
+          depart_date: r.out.date || trip.start_date, return_date: r.ret?.date || trip.end_date, memo: withTotal('smart', r.total_krw),
           from_airport: r.out.from, to_airport: r.out.to, confirmation: r.confirmation,
           out_flight_no: r.out.flight_no, out_depart_time: r.out.depart, out_arrive_time: r.out.arrive,
           ret_flight_no: r.ret?.flight_no || null, ret_depart_time: r.ret?.depart || null, ret_arrive_time: r.ret?.arrive || null,
@@ -352,6 +358,9 @@ function mountFlight(root, ctx, reload) {
     const id = ctx.query.get('book');
     const before = flights.find((x) => x.id === id);
     const f = Object.fromEntries(new FormData(e.target));
+    const total = num(f.total); delete f.total;
+    f.price_krw = total ? Math.round(total / Math.max(ctx.people, 1)) : before.price_krw ?? null;
+    f.memo = total ? withTotal(before.memo, total) : before.memo ?? null;
     for (const k of ['from_airport', 'to_airport', 'out_flight_no', 'ret_flight_no']) f[k] = (f[k] || '').trim().toUpperCase() || null;
     for (const k of ['out_depart_time', 'out_arrive_time', 'ret_depart_time', 'ret_arrive_time', 'confirmation']) f[k] = (f[k] || '').trim() || null;
     await store.patch('flight_prices', id, { ...f, booked: true, depart_date: before.depart_date || trip.start_date, return_date: before.return_date || trip.end_date });
@@ -740,7 +749,7 @@ function suggestions({ flights, stays, people, nights }) {
   const picked = stays.find((s) => s.picked);
   const stayPrices = stays.map((s) => s.price_krw).filter(Boolean);
   const out = {};
-  if (booked?.price_krw) out['항공'] = { v: booked.price_krw * people, why: `예약한 항공권 × ${people}명` };
+  if (flightTotal(booked, people)) out['항공'] = { v: flightTotal(booked, people), why: /total=/.test(booked.memo || '') ? '예약한 항공권 결제액' : `예약한 항공권 × ${people}명` };
   else if (prices.length) out['항공'] = { v: Math.min(...prices) * people, why: `기록한 최저가 × ${people}명` };
   if (picked?.price_krw) out['숙소'] = { v: picked.price_krw * nights, why: `${picked.name} × ${nights}박` };
   else if (stayPrices.length) out['숙소'] = { v: Math.min(...stayPrices) * nights, why: `가장 싼 후보 × ${nights}박` };
