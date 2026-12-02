@@ -59,7 +59,9 @@ async function translateIn(root) {
   const src = els.map((el) => el.textContent.trim());
   const out = await translateMany(src);
   els.forEach((el, i) => {
-    if (!out[i] || out[i] === src[i] || !el.isConnected) return;
+    // 번역 못 했으면 표시를 지워서 다음 화면 변화 때 다시 시도
+    if (!out[i] || out[i] === src[i]) { el.removeAttribute('data-tr-done'); return; }
+    if (!el.isConnected) return;
     el.title = src[i];
     if (el.dataset.tr === 'name') {
       el.textContent = out[i];
