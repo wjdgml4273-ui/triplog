@@ -51,7 +51,14 @@ export async function parseFlightText(raw, { yearHint = new Date().getFullYear()
     if (await airportInfo(m[1])) apHits.push({ code: m[1], at: m.index });
   }
   const dates = findDates(text, yearHint);
-  const times = [...text.matchAll(/\b([01]?\d|2[0-3])\s?[:시]\s?([0-5]\d)\b/g)].map((m) => ({ t: `${pad(m[1])}:${m[2]}`, at: m.index }));
+  // 07:35 · 오후 6:50 · 6:50 PM 모두 24시간으로
+  const times = [...text.matchAll(/(오전|오후|AM|PM|A\.M\.|P\.M\.)?\s?\b([01]?\d|2[0-3])\s?[:시]\s?([0-5]\d)\b\s?(AM|PM|A\.M\.|P\.M\.)?/gi)].map((m) => {
+    let h = Number(m[2]);
+    const ap = (m[1] || m[4] || '').toUpperCase();
+    if (/오후|^P/.test(ap) && h < 12) h += 12;
+    if (/오전|^A/.test(ap) && h === 12) h = 0;
+    return { t: `${pad(h)}:${m[3]}`, at: m.index };
+  });
   const flights = findFlights(T).filter((f) => {
     // 편명 근처(앞뒤 400자)에 공항이나 시각이 있어야 진짜 편명으로 본다
     return apHits.some((a) => Math.abs(a.at - f.at) < 400) || times.some((x) => Math.abs(x.at - f.at) < 400);
