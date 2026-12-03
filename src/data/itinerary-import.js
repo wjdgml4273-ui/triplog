@@ -100,7 +100,9 @@ export function parseItinerary(text, { startDate = null } = {}) {
       // 날짜만 있는 줄 (제목 포함: "## 2일째 (2/13)", "Day 3")
       const head = clean(line.replace(/^#+\s*/, ''));
       const d = dayOf(head, ctx);
-      if (d != null && head.length <= 30 && !/^\d{1,2}:\d{2}/.test(head)) { day = d; continue; }
+      // 날짜 줄: 짧은 줄이거나, "3일째 (2/14 일) 발렌타인 · …"처럼 날짜로 시작하는 제목 줄
+      const startsWithDay = /^(\d{1,2}\s*일\s*(째|차)|day\s*\d{1,2}\b|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}[/.]\d{1,2}(\s|$|\())/i.test(head);
+      if (d != null && (head.length <= 30 || startsWithDay) && !/^\d{1,2}:\d{2}/.test(head)) { day = d; continue; }
       // "09:00 관광 이름 - 메모" / "09:00 이름"
       const m = head.match(/^(\d{1,2}[:시]\d{0,2})\s+(?:(관광|식사|숙소|이동)\s+)?(.+?)(?:\s+[-–—:]\s+(.+))?$/);
       if (m && day != null) {
