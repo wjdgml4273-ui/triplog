@@ -9,6 +9,11 @@ import { countryInfo, countrySafety, ALARM } from '../data/country-info.js';
 // 한국 여행객이 많이 가는 나라 (첫 화면 바로가기)
 const POPULAR = ['JP', 'VN', 'TH', 'PH', 'TW', 'CN', 'HK', 'SG', 'MY', 'ID', 'GU', 'US', 'MN', 'LA', 'KH', 'AU', 'FR', 'IT', 'ES', 'GB', 'CH', 'TR', 'CZ', 'NZ'];
 import { go } from '../router.js';
+import { wikiImages } from '../data/wikivoyage.js';
+
+// 한국 사람이 많이 가는 도시 (첫 화면 사진 카드) — 나라보다 도시로 떠올리니까
+const POP_CITIES = [['오사카', 'Osaka'], ['다낭', 'Da Nang'], ['도쿄', 'Tokyo'], ['후쿠오카', 'Fukuoka'], ['나트랑', 'Nha Trang'], ['방콕', 'Bangkok'],
+  ['푸꾸옥', 'Phu Quoc'], ['타이베이', 'Taipei'], ['세부', 'Cebu'], ['발리', 'Bali'], ['괌', 'Guam'], ['싱가포르', 'Singapore']];
 
 export function monthStrip(good, { compact = false } = {}) {
   return html`
@@ -73,7 +78,11 @@ export default async function explore({ params, query }) {
     const savedDests = (await Promise.all(saved.map((s) => catalog.getDestination(s.destination_id).catch(() => null)))).filter(Boolean);
     content = html`
       <h1 class="h1" style="margin-top:28px">어디로 갈까요?</h1>
-      <p class="lead">전 세계 나라·도시를 검색할 수 있어요. 나라를 고르면 위키보이지 추천 여행지와 사진이 나와요.</p>
+      <p class="lead">도시 이름을 검색하거나 아래에서 골라 보세요.</p>
+      <h2 class="h2" style="margin-top:22px">많이 가는 도시</h2>
+      <ul class="city-cards">
+        ${POP_CITIES.map(([ko, en]) => html`<li><button type="button" class="city-card js-city" data-ko="${ko}" data-en="${en}"><span class="cc-img" data-img="${en}"></span><b>${ko}</b></button></li>`)}
+      </ul>
       ${savedDests.length ? html`
         <h2 class="h2" style="margin-top:26px">저장한 곳</h2>
         <ul class="chip-list">${savedDests.map((d) => html`<li><a class="chip" href="#/city/${d.id}">${icon('bookmark', 16, 2)}${d.name}</a></li>`)}</ul>` : ''}
@@ -81,10 +90,12 @@ export default async function explore({ params, query }) {
       <ul class="chip-list">
         ${popular.map((c) => html`<li><a class="chip" href="#/explore/${c.code}"><img class="flag-sm" src="${c.flag}" alt="" width="22" height="15" onerror="this.remove()">${c.name}</a></li>`)}
       </ul>
-      <h2 class="h2" style="margin-top:26px">전체 나라 (가나다순)</h2>
-      <ul class="chip-list chip-list-sm">
-        ${all.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((c) => html`<li><a class="chip chip-sm" href="#/explore/${c.code}">${c.name}</a></li>`)}
-      </ul>`;
+      <details class="all-countries">
+        <summary class="h2">전체 나라 (가나다순)</summary>
+        <ul class="chip-list chip-list-sm">
+          ${all.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((c) => html`<li><a class="chip chip-sm" href="#/explore/${c.code}">${c.name}</a></li>`)}
+        </ul>
+      </details>`;
   }
 
   return {
@@ -93,6 +104,18 @@ export default async function explore({ params, query }) {
     body: html`<div class="page page-narrow">${search}<div id="explore-body">${content}</div></div>`,
     mount(root) {
       if (country) fillCountry(root, country);
+      // 인기 도시: 사진 채우고, 누르면 그 도시 화면으로 바로
+      const cardImgs = [...root.querySelectorAll('.cc-img[data-img]')];
+      if (cardImgs.length) wikiImages(cardImgs.map((el) => el.dataset.img)).then((imgs) => cardImgs.forEach((el) => { const u = imgs[el.dataset.img]; if (u && !/Flag_of|Map_of|_location/i.test(u)) el.style.backgroundImage = `url("${u}")`; })).catch(() => {});
+      root.querySelectorAll('.js-city').forEach((b) => b.addEventListener('click', async () => {
+        b.disabled = true;
+        const { ko, en } = b.dataset;
+        const [d] = await catalog.searchDestinations(ko).catch(() => []);
+        const c = d ? null : (await catalog.searchCities(ko).catch(() => []))[0] || (await catalog.searchCities(en).catch(() => []))[0];
+        b.disabled = false;
+        if (d || c) go(`/city/${(d || c).id}`);
+        else go(`/explore?q=${encodeURIComponent(ko)}`);
+      }));
       const input = root.querySelector('#q');
       const results = root.querySelector('#results');
       const clear = root.querySelector('#clear');

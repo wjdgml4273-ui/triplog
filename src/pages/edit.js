@@ -98,7 +98,9 @@ export default async function edit({ params, query }) {
               </form>
               <ul id="results" class="result-list result-inline" hidden></ul>`
               : html`<p class="hint" style="margin-top:0">구글 지도 키를 넣으면 장소 이름으로 검색해 위치까지 한 번에 넣을 수 있어요. 지금은 구글 지도 링크를 붙여 넣어 위치를 지정할 수 있어요.</p>`}
+            ${keyOk ? html`<details class="add-fold" id="add-fold"><summary class="link-btn small">검색에 없으면 직접 입력</summary>` : ''}
             <div id="add-slot">${stopForm({ category: '관광' }, null)}</div>
+            ${keyOk ? html`</details>` : ''}
           </section>
         </div>
         ${keyOk ? html`<div class="edit-map-col"><div class="map edit-map" id="edit-map"></div></div>` : ''}
@@ -175,6 +177,8 @@ export default async function edit({ params, query }) {
           ul.querySelectorAll('.result-btn').forEach((btn) => btn.addEventListener('click', () => {
             const p = found[Number(btn.dataset.i)];
             const form = root.querySelector('#add-slot .stop-form');
+            const fold = root.querySelector('#add-fold');
+            if (fold) fold.open = true; // 고른 장소로 채운 양식을 보여 준다 (시간만 넣으면 끝)
             form.name.value = p.name;
             form.lat.value = p.lat; form.lng.value = p.lng;
             if (p.url) form.url.value = p.url;

@@ -24,6 +24,10 @@ export default async function settings({ user }) {
   const body = html`
     <div class="page page-narrow">
       <h1 class="h1">설정</h1>
+      <div class="link-row" style="margin-bottom:14px">
+        <a class="btn btn-small" href="#/archive">${icon('archive', 18)}서류 보관함</a>
+        <a class="btn btn-small" href="#/journal">${icon('journal', 18)}여행 기록</a>
+      </div>
 
       <section class="card">
         <h2 class="h3">계정</h2>
@@ -45,14 +49,14 @@ export default async function settings({ user }) {
         </div>
       </section>
 
-      <section class="card">
-        <h2 class="h3">구글 지도 사용량 (이번 달, 이 기기)</h2>
+      <details class="card fold" ${trProblem() ? 'open' : ''}>
+        <summary><span class="h3">무료 사용량 (이번 달, 이 기기)</span><span class="muted small">지도·검색·번역</span></summary>
         <dl class="kv">
           ${[['place', '장소 검색'], ['map', '지도 띄우기'], ['route', '동선 계산'], ['tr', '번역 (글자 수)']].map(([k, label]) => html`<div><dt>${label}</dt><dd><b class="num">${(usage[k] || 0).toLocaleString('ko-KR')}</b> / 무료 ${FREE_CAPS[k].toLocaleString('ko-KR')}회</dd></div>`)}
         </dl>
         ${trProblem() ? html`<p class="small warn">번역이 안 되고 있어요: ${/API_KEY_SERVICE_BLOCKED|blocked/i.test(trProblem()) ? '지도 키에 Cloud Translation API 허용이 안 돼 있어요 (사용자 인증 정보 → 지도 키 → API 제한사항에 추가)' : /SERVICE_DISABLED|has not been used|disabled/i.test(trProblem()) ? 'Cloud Translation API가 아직 꺼져 있어요 (켠 직후면 몇 분 뒤 다시)' : /referer|referrer/i.test(trProblem()) ? '지도 키의 웹사이트 제한에 이 주소가 없어요' : trProblem()} <button type="button" class="link-btn small" id="tr-retry">다시 시도</button></p>` : ''}
         <p class="hint">한도는 기능마다 매달 새로 채워져요. 장소 검색 결과는 30일, 사진은 계속 이 기기에 저장해 같은 걸 다시 부르지 않아요.</p>
-      </section>
+      </details>
 
       <section class="card">
         <h2 class="h3">데이터</h2>

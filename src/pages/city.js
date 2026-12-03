@@ -93,9 +93,8 @@ export default async function city({ params }) {
         startBtn.disabled = true;
         startBtn.textContent = '만드는 중…';
         try {
-          const trip = await createTripFromPlan(dest.id, { nights: 3, good: dest.good });
-          toast('새 여행을 만들었어요. 먼저 언제 갈지 정해요.');
-          go(`/trip/${trip.id}`);
+          // 날짜·인원을 같이 묻는 새 여행 화면으로 (여행지는 채워서)
+          go(`/new?dest=${encodeURIComponent(dest.id)}`);
         } catch (err) { toast(err.message); startBtn.disabled = false; startBtn.textContent = '이곳으로 계획 시작'; }
       });
     },

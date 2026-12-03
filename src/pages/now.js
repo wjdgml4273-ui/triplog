@@ -1,4 +1,5 @@
 // 6 여행 중: 지금 뭐 하지? — 오늘 일정에서 다음 장소, 길찾기·그랩, 오늘 날씨, 바로가기
+import { ongoingTrip } from '../ui/shell.js';
 import { html, addDays, parseDate, fmtMD, localToday } from '../ui/util.js';
 import { icon } from '../ui/icons.js';
 import { store, tripDest } from '../data/store.js';
@@ -80,7 +81,7 @@ export default async function now({ params, query }) {
 
   return {
     title: '지금 뭐 하지?',
-    active: 'trips',
+    active: ongoingTrip([trip]) ? 'today' : 'trips',
     body,
     async mount(root) {
       const el = root.querySelector('#now-wx');

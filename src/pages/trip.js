@@ -59,21 +59,26 @@ export default async function trip({ params, query }) {
       <div class="ticket-links">
         <a href="#/trip/${t.id}/plan?tab=flight"><span>항공권</span><b>${counts.bookedFlight ? `예약 ${Math.round(counts.bookedFlight / 10000)}만원` : counts.minFlight ? `최저 ${Math.round(counts.minFlight / 10000)}만원` : '검색 전'}</b></a>
         <a href="#/trip/${t.id}/plan?tab=stay"><span>숙소</span><b class="ellipsis">${counts.pickedStay || (counts.stays ? `후보 ${counts.stays}곳` : '후보 없음')}</b></a>
-        <a href="#/trip/${t.id}/prep"><span>할 일</span><b>${counts.tasksTotal ? `${counts.tasksTotal}개 중 ${counts.tasksDone}개` : '없음'}</b></a>
+        <a href="#/trip/${t.id}/prep"><span>할 일</span><b>${counts.tasksTotal ? `${counts.tasksTotal}개 중 ${counts.tasksDone}개` : t.prep_seeded ? '없음' : '목록 보기'}</b></a>
       </div>
     </section>`;
 
   // 진행 단계: 무엇을 했고 다음에 뭘 하면 되는지
   const hasPlan = items.some((i) => i.kind === 'stop' && i.category === '관광');
+  const todayIso = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  const endIso = t.start_date ? addDays(t.start_date, t.nights ?? 0) : null;
+  const phase = !t.start_date ? 'before' : todayIso < t.start_date ? 'before' : todayIso <= endIso ? 'during' : 'after';
   const steps = [
-    { label: '여행지', done: true, href: `#/city/${t.destination_id}` },
     { label: '날짜', done: !!t.start_date, href: `#/trip/${t.id}/timing`, next: '언제 갈지 정하기', why: '후보 기간을 넣으면 날씨·연차·연휴를 비교해 드려요.' },
     { label: '항공권', done: !!bookedFlight, href: `#/trip/${t.id}/plan?tab=flight`, next: '항공권 찾아보고 예약 표시하기', why: `${origin.label} 출발로 날짜가 채워진 검색 링크가 있어요. 예약하면 비행기 시간에 맞춰 일정이 짜여요.` },
     { label: '숙소', done: !!counts.pickedStay, href: `#/trip/${t.id}/plan?tab=stay`, next: '숙소 후보 비교하고 정하기', why: '정한 숙소가 일정의 출발·도착점이 돼요.' },
     { label: '일정', done: hasPlan, href: `#/trip/${t.id}/auto`, next: '가고 싶은 곳 찜하고 일정 자동으로 짜기', why: '명소·맛집·카페·야경·숨은 명소 중 찜한 곳으로 날짜별 일정을 짜 드려요.' },
     { label: '준비', done: counts.tasksTotal > 0 && counts.tasksDone === counts.tasksTotal, href: `#/trip/${t.id}/prep`, next: '준비할 일 챙기기', why: counts.tasksTotal ? `할 일 ${counts.tasksTotal}개 중 ${counts.tasksDone}개 했어요.` : '여권·보험·환전 같은 할 일 목록을 만들어 드려요.' },
+    { label: '여행 중', done: phase === 'after', href: `#/trip/${t.id}/now`, next: '오늘 일정 보기', why: '지금 시간에 맞춰 다음 장소·길찾기·경비 적기·현지어 카드를 한 화면에서 봐요.' },
+    { label: '다녀온 후', done: false, href: `#/trip/${t.id}/after`, next: '사진·일기로 여행 기록 남기기', why: '날마다 사진과 한 줄 일기를 남기고, 다녀온 곳에 평점을 매겨요.' },
   ];
-  const nextStep = steps.find((x) => !x.done);
+  // 여행 중·다녀온 뒤에는 그 단계가 '다음 할 일' (준비가 덜 됐어도)
+  const nextStep = phase === 'during' ? steps.at(-2) : phase === 'after' ? steps.at(-1) : steps.slice(0, -2).find((x) => !x.done) || null;
   const flightTimeMissing = bookedFlight && !bookedFlight.out_arrive_time;
   const progress = html`
     <section class="progress card" aria-label="준비 진행">
@@ -84,7 +89,7 @@ export default async function trip({ params, query }) {
         <a class="next-act" href="${nextStep.href}">
           <span><span class="muted small">다음 할 일</span><b>${nextStep.next}</b><span class="muted small">${nextStep.why}</span></span>
           ${icon('chevron', 20, 2)}
-        </a>` : html`<p class="muted small" style="margin:10px 0 0">준비가 다 됐어요. 여행 중에는 “여행 중” 화면을 열어 두세요.</p>`}
+        </a>` : html`<p class="muted small" style="margin:10px 0 0">준비가 다 됐어요. 출발하면 앱을 열자마자 오늘 일정이 나와요.</p>`}
       ${flightTimeMissing ? html`<a class="small strong" href="#/trip/${t.id}/plan?tab=flight&book=${bookedFlight.id}">예약한 항공편의 도착·출발 시각을 넣어 주세요 →</a>` : ''}
     </section>`;
 
@@ -122,11 +127,6 @@ export default async function trip({ params, query }) {
       </div>
       ${dayItems.length ? html`<div class="card card-plan">${hasMapsKey() ? html`<p class="hint" style="margin:0 0 6px">이동이나 장소를 누르면 지도에서 그 구간을 그려 보여 줘요. 다시 누르면 전체로.</p>` : ''}${itineraryList(dayItems, { links: true, mealSwap: true })}</div>`
         : html`<div class="card empty-card"><b>${day}일차 일정이 비어 있어요</b><p class="muted">가고 싶은 곳을 찜하면 순서·식사·이동까지 자동으로 짜 드려요. 직접 넣어도 돼요.</p><span class="plan-btns"><a class="btn btn-primary btn-small" href="#/trip/${t.id}/auto">가고 싶은 곳 찜하고 짜기</a><a class="btn btn-small" href="#/trip/${t.id}/edit?day=${day}">직접 넣기</a></span></div>`}
-      <h2 class="h2" style="margin-top:28px">여행 단계</h2>
-      <ul class="stage-grid">
-        ${STAGES.map((s) => html`
-          <li><a href="#/trip/${t.id}/${s.key}"><b>${s.label}</b><span class="muted small">${s.desc}</span>${s.m ? html`<span class="m-tag">${s.m}</span>` : ''}</a></li>`)}
-      </ul>
     </section>`;
 
   const body = html`

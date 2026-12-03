@@ -15,7 +15,7 @@ export default async function trips({ user }) {
           <div class="muted">${user.name}님의</div>
           <h1 class="h1">내 여행</h1>
         </div>
-        <a class="btn btn-small" href="#/explore">${icon('plus', 18, 2)}새 여행</a>
+        <a class="btn btn-small btn-primary" href="#/new">${icon('plus', 18, 2)}새 여행</a>
       </div>
       ${list.length ? html`
         <ul class="trip-list">
@@ -23,7 +23,7 @@ export default async function trips({ user }) {
             const d = dday(t.start_date);
             return html`
               <li><a class="trip-card" href="#/trip/${t.id}">
-                <span class="trip-code">${dests[i]?.airport || '—'}</span>
+                <span class="trip-code">${t.airport || dests[i]?.airport || '✈'}</span>
                 <span class="trip-body">
                   <b>${t.title}</b>
                   <span class="muted small">${tripRangeShort(t)}</span>
@@ -37,9 +37,13 @@ export default async function trips({ user }) {
         </ul>` : html`
         <div class="card empty-card">
           <b>아직 여행이 없어요</b>
-          <p class="muted">나라를 검색하고 여행지를 골라 계획을 시작해 보세요.</p>
-          <a class="btn btn-primary" href="#/explore">여행지 찾기</a>
+          <p class="muted">어디로·언제·몇 명만 정하면 바로 시작해요.</p>
+          <a class="btn btn-primary" href="#/new">새 여행 만들기</a>
         </div>`}
+      <div class="link-row trips-more">
+        <a class="btn btn-small" href="#/archive">${icon('archive', 18)}서류 보관함</a>
+        <a class="btn btn-small" href="#/journal">${icon('journal', 18)}여행 기록</a>
+      </div>
     </div>`;
 
   return { title: '내 여행', active: 'trips', body };

@@ -12,6 +12,7 @@ route('/explore', () => import('./pages/explore.js'));
 route('/explore/:code', () => import('./pages/explore.js'));
 route('/city/:id', () => import('./pages/city.js'));
 route('/trips', () => import('./pages/trips.js'));
+route('/new', () => import('./pages/new.js'));
 route('/trip/:id', () => import('./pages/trip.js'));
 route('/trip/:id/timing', () => import('./pages/timing.js'));
 route('/trip/:id/plan', () => import('./pages/plan.js'));
@@ -45,6 +46,13 @@ async function render(opts = {}) {
 
   if (!user && !path.startsWith('/login')) return go('/login', { replace: true });
   if (user && (path === '/' || path.startsWith('/login'))) return go('/trips', { replace: true });
+  // 앱을 처음 열 때 여행 중이면 바로 '오늘' 화면으로 (한 번만)
+  if (user && path === '/trips' && !sessionStorage.getItem('triplog:opened')) {
+    sessionStorage.setItem('triplog:opened', '1');
+    const { ongoingTrip } = await import('./ui/shell.js');
+    const now = ongoingTrip(await store.listTrips().catch(() => []));
+    if (now) return go(`/trip/${now.id}/now`, { replace: true });
+  }
 
   const m = match(path);
   if (!m) return go('/trips', { replace: true });
@@ -58,7 +66,10 @@ async function render(opts = {}) {
     document.title = view.title ? `${view.title} · ${APP_NAME}` : APP_NAME;
     const out = view.bare ? view.body : await renderShell(view);
     if (seq !== renderSeq) return;
+    // 조용히 다시 그릴 때는 사용자가 펼치거나 접어 둔 카드를 그대로 둔다
+    const folds = silent ? new Map([...app.querySelectorAll('details.fold')].map((d) => [d.querySelector('summary')?.textContent.trim(), d.open])) : null;
     app.innerHTML = String(out);
+    if (folds) app.querySelectorAll('details.fold').forEach((d) => { const k = d.querySelector('summary')?.textContent.trim(); if (folds.has(k)) d.open = folds.get(k); });
     if (silent) window.scrollTo(0, y);
     else if (!view.keepScroll) window.scrollTo(0, 0);
     view.mount?.(app, ctx);
@@ -77,7 +88,7 @@ async function render(opts = {}) {
 window.addEventListener('triplog:data-changed', () => {
   const a = document.activeElement;
   if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
-  if (document.querySelector('details[open], .meal-pick, #near-panel .near-card, #book-card')) return;
+  if (document.querySelector('details.menu[open], .meal-pick, #near-panel .near-card, #book-card')) return;
   render({ silent: true });
 });
 

@@ -53,8 +53,18 @@ export default async function prep({ params, query }) {
     <section class="card">
       <div class="row-between"><h2 class="h3" style="margin:0">출발 전 할 일</h2><span class="small muted">${todos.filter((t) => t.done).length} / ${todos.length} 완료</span></div>
       ${trip.start_date ? html`<p class="hint">할 일 날짜·비행기·예약을 <button type="button" class="link-btn" id="to-cal">휴대폰 캘린더에 넣으면</button> 그날 알림이 와요. 할 일을 바꿨으면 한 번 더 넣으세요.</p>` : html`<p class="hint">출발일을 정하면 할 일마다 날짜가 붙어요. <a href="#/trip/${trip.id}/timing">날짜 정하기</a></p>`}
-      <ul class="check-list">
-        ${todos.map((t) => {
+      ${(() => {
+        // 언제 할지로 묶기: 놓친 것 → 2주 안 → 나중에 → 끝낸 것(접기)
+        const soonEnd = new Date(today.getTime() + 14 * 864e5);
+        const g = { late: [], soon: [], later: [], done: [] };
+        for (const t of todos) {
+          const d = dueDate(t);
+          if (t.done) g.done.push(t);
+          else if (d && parseDate(d) < today) g.late.push(t);
+          else if (!d || parseDate(d) <= soonEnd) g.soon.push(t);
+          else g.later.push(t);
+        }
+        const row = (t) => {
           const d = dueDate(t);
           const late = d && !t.done && parseDate(d) < today;
           return html`
@@ -63,8 +73,14 @@ export default async function prep({ params, query }) {
               <span class="due ${late ? 'late' : ''}">${d ? `${fmtMD(d)}${late ? ' · 지남' : ''}` : t.due_offset != null ? `D${t.due_offset}` : ''}</span>
               <button type="button" class="icon-btn icon-btn-sm js-del" aria-label="${t.content} 지우기">${icon('close', 16)}</button>
             </li>`;
-        })}
-      </ul>
+        };
+        const block = (title, list, cls = '') => (list.length ? html`<h3 class="todo-group ${cls}">${title} <span>${list.length}</span></h3><ul class="check-list">${list.map(row)}</ul>` : '');
+        return html`
+          ${block('놓친 일', g.late, 'is-late')}
+          ${block('지금 할 일 (2주 안)', g.soon)}
+          ${block('나중에', g.later)}
+          ${g.done.length ? html`<details class="todo-done"><summary>끝낸 일 ${g.done.length}개</summary><ul class="check-list">${g.done.map(row)}</ul></details>` : ''}`;
+      })()}
       <form class="inline-form js-add" data-packing="0">
         <label class="field" style="flex:1;min-width:200px"><span class="field-label">할 일 추가</span><input class="input input-sm" name="content" required placeholder="예: 공항 주차 예약"></label>
         <label class="field" style="width:110px"><span class="field-label">출발 며칠 전</span><input class="input input-sm" name="off" type="number" min="0" max="365" value="7"></label>
