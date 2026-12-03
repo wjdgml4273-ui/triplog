@@ -13,6 +13,7 @@ export default async function now({ params, query }) {
   const trip = await store.getTrip(params.id);
   if (!trip) throw new Error('여행을 찾을 수 없어요.');
   const dest = await tripDest(trip);
+  await import('../data/stay-sync.js').then((m) => m.syncStayStops(trip)).catch(() => []);
   const items = await store.getItinerary(trip.id);
   const dayCount = Math.max(1, (trip.nights ?? 0) + 1, ...items.map((i) => i.day));
 

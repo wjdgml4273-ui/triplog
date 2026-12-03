@@ -26,6 +26,8 @@ export const STAGES = [
 export default async function trip({ params, query }) {
   const t = await store.getTrip(params.id);
   if (!t) throw new Error('여행을 찾을 수 없어요.');
+  // 숙소를 바꿨으면 이미 짠 일정의 숙소 줄도 새 숙소로 (조용히)
+  const staySynced = await import('../data/stay-sync.js').then((m) => m.syncStayStops(t)).catch(() => []);
   const [dest, items, counts, flights] = await Promise.all([
     tripDest(t),
     store.getItinerary(t.id),
@@ -160,6 +162,7 @@ export default async function trip({ params, query }) {
     body,
     keepScroll: query.has('day'),
     mount(root, ctx) {
+      if (staySynced.length) toast(`바뀐 숙소를 ${staySynced.join("·")}일차 일정에 반영했어요`);
       const svgs = [...root.querySelectorAll('.map-svg[data-line]')];
       const drawAll = (animate) => svgs.forEach((svg) => drawRoute(svg, animate));
       drawAll(true);
