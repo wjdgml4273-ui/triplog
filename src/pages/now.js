@@ -52,7 +52,7 @@ export default async function now({ params, query }) {
           <h2 class="next-name">${next.title}</h2>
           ${next.note ? html`<p class="next-note">${next.note}</p>` : ''}
           ${next.rain_alt ? html`<p class="stop-rain">${icon('rain', 14, 2)}비 오면: ${next.rain_alt}</p>` : ''}
-          ${legBefore ? html`<p class="small next-leg">${icon(legBefore.travel_mode === 'walking' ? 'walk' : 'car', 16, 2)}${legText({ mode: legBefore.travel_mode, minutes: legBefore.travel_minutes, km: legBefore.travel_km, estimated: legBefore.travel_estimated })}</p>` : ''}
+          ${legBefore ? html`<p class="small next-leg">${icon(legBefore.travel_mode === 'walking' ? 'walk' : legBefore.travel_mode === 'sea' ? 'wave' : 'car', 16, 2)}${legText({ mode: legBefore.travel_mode, minutes: legBefore.travel_minutes, km: legBefore.travel_km, estimated: legBefore.travel_estimated })}</p>` : ''}
           ${next.lat != null ? html`
             <div class="next-actions">
               <a class="btn btn-primary" href="${nav(next)}" target="_blank" rel="noopener">${icon('map', 18)}길찾기</a>

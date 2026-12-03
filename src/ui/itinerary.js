@@ -22,13 +22,13 @@ export function normalize(it) {
   };
 }
 
-const MODE_LABEL = { driving: '차량', walking: '도보', transit: '대중교통', boat: '배' };
+const MODE_LABEL = { driving: '차량', walking: '도보', transit: '대중교통', boat: '배', sea: '배·케이블카' };
 const BADGE = { 식사: ['식', 'b-meal'], 숙소: ['숙', 'b-stay'], 이동: ['✈', 'b-move'] };
 
 export function legText(l) {
   const parts = [MODE_LABEL[l.mode] || '이동'];
   // 어림값은 "약", 구글 경로로 계산한 값은 숫자만
-  const approx = l.estimated === false ? '' : '약 ';
+  const approx = l.estimated === false && l.mode !== 'sea' ? '' : '약 '; // 바다 구간은 도로 경로가 없어 늘 어림값
   if (l.minutes) parts.push(`${approx}${l.minutes}분`);
   if (l.km) parts.push(`${l.km}km`);
   return parts.join(' · ');

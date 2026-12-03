@@ -51,7 +51,7 @@ export default async function edit({ params, query }) {
   const list = html`
     <ol class="edit-list">
       ${dayItems.map((it) => it.kind === 'leg'
-        ? html`<li class="edit-leg">${icon(it.travel_mode === 'walking' ? 'walk' : 'car', 16, 2)}${legText({ mode: it.travel_mode, minutes: it.travel_minutes, km: it.travel_km, estimated: it.travel_estimated })}</li>`
+        ? html`<li class="edit-leg">${icon(it.travel_mode === 'walking' ? 'walk' : it.travel_mode === 'sea' ? 'wave' : 'car', 16, 2)}${legText({ mode: it.travel_mode, minutes: it.travel_minutes, km: it.travel_km, estimated: it.travel_estimated })}</li>`
         : it.id === editId
           ? html`<li class="edit-stop is-editing">${stopForm(it, it.id)}</li>`
           : html`
@@ -195,8 +195,8 @@ export default async function edit({ params, query }) {
         const btn = e.currentTarget;
         btn.disabled = true;
         btn.textContent = '계산 중…';
-        const { ok, fail, lastErr } = await fillDayRoutes(trip.id, day);
-        toast(fail ? `${ok}구간 받음, ${fail}구간 실패: ${lastErr}` : `${ok}구간을 실제 도로 경로로 바꿨어요`);
+        const { ok, fail, sea, lastErr } = await fillDayRoutes(trip.id, day);
+        toast([ok ? `${ok}구간을 실제 도로 경로로 바꿨어요` : '', sea ? `${sea}구간은 도로가 없는 바다 구간(배·케이블카)으로 표시했어요` : '', fail ? `${fail}구간 실패: ${lastErr}` : ''].filter(Boolean).join(' · ') || '바꿀 구간이 없어요', 3500);
         reload();
       });
 

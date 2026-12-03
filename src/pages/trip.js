@@ -199,7 +199,7 @@ export default async function trip({ params, query }) {
                 note.textContent = '실제 도로 경로를 받는 중…';
                 box.appendChild(note);
                 const r = await fillDayRoutes(t.id, day);
-                if (r.ok) ctx.rerender();
+                if (r.ok || r.sea) ctx.rerender();
                 else note.textContent = r.fail ? `도로 경로를 못 받아 직선으로 보여요 (${r.lastErr})` : '';
               }
             })
