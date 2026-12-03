@@ -117,6 +117,7 @@ export default async function trip({ params, query }) {
         <span class="plan-btns">
           <a class="btn btn-small" href="#/trip/${t.id}/auto">${icon('replay', 18)}자동으로 짜기</a>
           <a class="btn btn-small" href="#/trip/${t.id}/edit?day=${day}">${icon('edit', 18)}일정 편집</a>
+          ${items.length ? html`<a class="btn btn-small" href="#/trip/${t.id}/print">${icon('download', 18)}인쇄·PDF</a>` : ''}
         </span>
       </div>
       ${dayItems.length ? html`<div class="card card-plan">${hasMapsKey() ? html`<p class="hint" style="margin:0 0 6px">이동이나 장소를 누르면 지도에서 그 구간을 그려 보여 줘요. 다시 누르면 전체로.</p>` : ''}${itineraryList(dayItems, { links: true, mealSwap: true })}</div>`
@@ -137,6 +138,7 @@ export default async function trip({ params, query }) {
           <div class="menu-pop">
             <a href="#/trip/${t.id}/timing">날짜·기간 바꾸기</a>
             <a href="#/trip/${t.id}/plan?tab=book">예약 모음</a>
+            <a href="#/trip/${t.id}/print">인쇄·PDF로 들고 다니기</a>
             <button type="button" data-act="cal">휴대폰 캘린더에 넣기 (알림)</button>
             <button type="button" data-act="rename">이름 바꾸기</button>
             <button type="button" data-act="delete" class="danger">여행 삭제</button>

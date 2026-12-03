@@ -918,3 +918,41 @@ input.input::-webkit-datetime-edit { padding: 0; }
 .smart-prev p { margin: 0 0 4px; overflow-wrap: anywhere; }
 .check-line { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
 .stay-grid .cand-links { align-items: flex-start; gap: 8px; flex-direction: column; }
+
+/* ===== 인쇄용 안내서 ===== */
+.pr-pick { display: grid; gap: 6px; }
+.pr-doc { background: #fff; color: #111; border-radius: 12px; padding: 24px; box-shadow: 0 1px 4px rgba(0,0,0,.08); font-size: 14px; line-height: 1.5; }
+.pr-head { border-bottom: 2px solid #111; padding-bottom: 8px; margin-bottom: 12px; }
+.pr-head h1 { margin: 0; font-size: 22px; }
+.pr-sec { margin-top: 18px; }
+.pr-sec h2 { font-size: 17px; margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1px solid #ccc; }
+.pr-day { margin-bottom: 12px; break-inside: avoid; }
+.pr-day h3 { font-size: 15px; margin: 8px 0 4px; }
+.pr-day h3 span { font-weight: 500; color: #555; margin-left: 6px; }
+.pr-table { width: 100%; border-collapse: collapse; }
+.pr-table td, .pr-table th { padding: 4px 6px; vertical-align: top; text-align: left; border-bottom: 1px solid #eee; }
+.pr-table th { font-weight: 600; white-space: nowrap; }
+.pr-time { width: 52px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.pr-leg td { color: #777; font-size: 12px; border-bottom: none; padding-top: 0; padding-bottom: 0; }
+.pr-tag { font-size: 11px; color: #555; border: 1px solid #bbb; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+.pr-note, .pr-muted { color: #666; font-size: 12px; }
+.pr-doc .tr-orig { display: inline; margin-left: 6px; font-weight: 400; color: #666; }
+.pr-box { border: 1px solid #ccc; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+.pr-list { font-size: 13px; }
+.pr-card { border: 2px solid #111; border-radius: 10px; padding: 12px; margin-bottom: 10px; break-inside: avoid; }
+.pr-big { font-size: 22px; font-weight: 700; margin: 2px 0; }
+.pr-addr { font-size: 16px; margin-bottom: 4px; }
+.pr-kv th { width: 40%; }
+.pr-check { columns: 2; list-style: none; padding: 0; margin: 0; font-size: 13px; }
+.pr-check li { break-inside: avoid; padding: 2px 0; }
+.pr-sq { display: inline-block; width: 13px; height: 13px; border: 1.5px solid #333; margin-right: 6px; vertical-align: -2px; font-size: 11px; line-height: 12px; text-align: center; }
+.pr-foot { margin-top: 20px; font-size: 11px; color: #888; text-align: right; }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body { background: #fff !important; }
+  .side, .tabbar, .no-print, .toast { display: none !important; }
+  .shell, .main, .page { display: block !important; margin: 0 !important; padding: 0 !important; max-width: none !important; width: auto !important; }
+  .pr-doc { box-shadow: none; padding: 0; border-radius: 0; font-size: 10.5pt; }
+  .pr-sec { break-inside: auto; }
+  .pr-sec h2 { break-after: avoid; }
+}

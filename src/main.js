@@ -22,6 +22,7 @@ route('/trip/:id/now', () => import('./pages/now.js'));
 route('/trip/:id/money', () => import('./pages/money.js'));
 route('/trip/:id/phrases', () => import('./pages/phrases.js'));
 route('/trip/:id/after', () => import('./pages/after.js'));
+route('/trip/:id/print', () => import('./pages/print.js'));
 route('/trip/:id/:stage', () => import('./pages/stage.js'));
 route('/archive', () => import('./pages/archive.js'));
 route('/journal', () => import('./pages/journal.js'));
