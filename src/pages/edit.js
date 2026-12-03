@@ -72,7 +72,8 @@ export default async function edit({ params, query }) {
   const body = html`
     <div class="page page-wide-cards">
       <a class="crumb" href="#/trip/${trip.id}?day=${day}">${icon('back', 16, 2)}${trip.title}</a>
-      <h1 class="display-sm" style="margin-top:0">일정 편집</h1>
+      <div class="row-between"><h1 class="display-sm" style="margin-top:0">일정 편집</h1>
+        <a class="btn btn-small" href="#/trip/${trip.id}/import">${icon('download', 18)}일정 붙여넣기</a></div>
       <nav class="day-tabs" aria-label="일차 선택">
         ${Array.from({ length: dayCount }, (_, i) => html`
           <a class="day-tab" href="#/trip/${trip.id}/edit?day=${i + 1}" ${i + 1 === day ? html`aria-current="true"` : ''}>
@@ -84,7 +85,7 @@ export default async function edit({ params, query }) {
           <section class="card">
             <div class="row-between"><h2 class="h3" style="margin:0">${day}일차</h2>
               ${keyOk && estimatedLegs ? html`<button type="button" class="btn btn-small" id="calc">실제 도로 경로 받기 (${estimatedLegs}구간)</button>` : ''}</div>
-            ${stops.length ? list : html`<p class="muted">아직 장소가 없어요. 아래에서 찾아 넣거나 <a href="#/trip/${trip.id}/auto">가고 싶은 곳을 찜해 자동으로 짜세요</a>.</p>`}
+            ${stops.length ? list : html`<p class="muted">아직 장소가 없어요. 아래에서 찾아 넣거나, <a href="#/trip/${trip.id}/import">받아 둔 일정표를 붙여 넣거나</a>, <a href="#/trip/${trip.id}/auto">가고 싶은 곳을 찜해 자동으로 짜세요</a>.</p>`}
             <p class="hint">장소는 시간 순으로 자동 정렬되고, 장소 사이 이동 구간은 자동으로 생겨요. “약”이 붙은 이동 시간은 직선거리로 어림한 값이에요. 여행 홈에서 지도를 열면 실제 도로 경로로 자동으로 바뀌어요.</p>
           </section>
 

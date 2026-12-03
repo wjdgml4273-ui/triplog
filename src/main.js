@@ -17,6 +17,7 @@ route('/trip/:id/timing', () => import('./pages/timing.js'));
 route('/trip/:id/plan', () => import('./pages/plan.js'));
 route('/trip/:id/edit', () => import('./pages/edit.js'));
 route('/trip/:id/auto', () => import('./pages/auto.js'));
+route('/trip/:id/import', () => import('./pages/import.js'));
 route('/trip/:id/prep', () => import('./pages/prep.js'));
 route('/trip/:id/now', () => import('./pages/now.js'));
 route('/trip/:id/money', () => import('./pages/money.js'));
