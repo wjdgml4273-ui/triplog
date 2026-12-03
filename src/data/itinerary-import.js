@@ -93,6 +93,7 @@ export function parseItinerary(text, { startDate = null } = {}) {
     let rawCells;
     if (line.includes('|')) rawCells = line.replace(/^\|/, '').replace(/\|$/, '').split('|');
     else if (raw.includes('\t')) rawCells = raw.split('\t');
+    else if (/\S\s{2,}\S/.test(line)) rawCells = line.split(/\s{2,}/); // 표를 복사했더니 칸이 빈칸 여러 개로 바뀐 경우
     else rawCells = null;
 
     if (!rawCells) {
@@ -141,7 +142,7 @@ export function parseItinerary(text, { startDate = null } = {}) {
     if (name) rest = rest.filter((c) => c !== name);
     else name = rest.shift() || null;
     if (!name || /^\(.*\)$/.test(name)) { if (name || rest.length) skipped.push(cells.filter(Boolean).join(' · ')); continue; }
-    const note = [timeWord, ...rest].filter(Boolean).join(' · ') || null;
+    const note = [timeWord, ...rest.map(memoOf)].filter(Boolean).join(' · ') || null;
     out.push({ day, time, cat, name, note });
   }
   // 분류를 안 적었으면 이름으로 어림
@@ -149,10 +150,16 @@ export function parseItinerary(text, { startDate = null } = {}) {
   return { stops: out, skipped };
 }
 
+// '메모에 "레이트 체크아웃"' → '레이트 체크아웃'
+const memoOf = (c) => String(c).replace(/메모(?:에|:)\s*["“](.+?)["”]/g, '$1').replace(/^메모(?:에|:)\s*/, '').trim();
+
+// 분류 어림: 이름을 먼저 보고, 이름으로 모르면 메모를 본다 (메모의 "호텔 픽업" 같은 말에 끌려가지 않게)
 export function guessCat(name = '', note = '') {
-  const t = `${name} ${note || ''}`;
-  if (/airport|공항|항공|VJ\d|편\b/i.test(t)) return '이동';
-  if (/resort|hotel|리조트|호텔|체크인/i.test(t)) return '숙소';
-  if (/market|야시장|restaurant|식당|맛집|bún|bun|phở|pho|cafe|카페|해산물|seafood|점심|저녁 식사/i.test(t)) return '식사';
-  return '관광';
+  const by = (t) => {
+    if (/\bairport\b|공항|항공편|\bVJ\d/i.test(t)) return '이동';
+    if (/\b(resort|hotel|hostel|villa)\b|리조트|호텔|숙소/i.test(t)) return '숙소';
+    if (/\b(night market|market|restaurant|bún|bun|phở|pho|cafe|coffee|seafood|kitchen|bbq)\b|야시장|식당|맛집|카페|해산물|국수|쌀국수/i.test(t)) return '식사';
+    return null;
+  };
+  return by(name) || (/체크인|체크아웃/.test(note || '') ? '숙소' : null) || '관광';
 }
