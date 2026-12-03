@@ -8,23 +8,47 @@ export const TODO_TEMPLATE = [
   [-30, '투어·입장권 예약'],
   [-14, '여행자 보험 가입'],
   [-14, '입국 요건 확인 (비자·전자입국신고)'],
-  [-7, '환전'],
+  [-14, '트래블카드 발급·충전 (트래블월렛·트래블로그 등)'],
+  [-14, '국제운전면허 발급 (렌터카 빌릴 때만)'],
+  [-7, '환전 (현금 조금)'],
   [-7, 'eSIM·유심 구매'],
+  [-7, '공항 가는 교통·주차 예약'],
   [-3, '현지 앱 설치 (그랩 등 차량 호출·지도)'],
   [-2, '항공권·숙소 바우처를 보관함에 올리기'],
   [-1, '온라인 체크인'],
   [-1, '짐 싸기 (준비물 체크리스트)'],
+  [-1, '집 정리 (가스·창문·쓰레기·냉장고)'],
 ];
 
-// 준비물 (분류: 항목)
+// 준비물 (분류: 항목) — 어느 여행에나 필요한 것
 export const PACK_TEMPLATE = [
-  ['서류', ['여권', '여권 사본·사진', '항공권(e티켓)', '숙소 바우처', '여행자 보험 증서']],
-  ['돈', ['신용카드(해외 결제 되는 것)', '현지 돈·달러', '작은 지갑']],
-  ['전자기기', ['휴대폰 충전기', '보조배터리', '멀티 어댑터', 'eSIM·유심']],
-  ['약', ['소화제', '해열·진통제', '멀미약', '밴드·연고', '모기 기피제']],
-  ['옷·물건', ['옷 (날짜 수만큼)', '잠옷', '슬리퍼', '수영복', '아쿠아슈즈', '선글라스·모자', '우산·우비']],
-  ['세면', ['선크림', '세면도구', '물티슈', '지퍼백·방수팩']],
+  ['서류', ['여권', '여권 사본·사진', '항공권(e티켓)', '숙소 바우처', '여행자 보험 증서', '볼펜 (입국신고서용)']],
+  ['돈', ['신용카드(해외 결제 되는 것)', '트래블카드', '현지 돈·달러', '작은 지갑']],
+  ['전자기기', ['휴대폰 충전기', '보조배터리 (부치는 짐 말고 기내로)', '멀티 어댑터', 'eSIM·유심']],
+  ['약', ['평소 먹는 약', '소화제', '해열·진통제', '멀미약', '밴드·연고']],
+  ['옷·물건', ['옷 (날짜 수만큼)', '잠옷', '슬리퍼', '선글라스·모자', '우산·우비']],
+  ['세면', ['선크림', '세면도구', '물티슈', '지퍼백']],
 ];
+
+// 여행에 맞춰 더 넣는 것 (key는 한 번 넣었는지 기억하는 이름 — 지운 항목을 다시 넣지 않으려고)
+//   c = { beach: 바다·휴양지, hot: 더운 곳, cold: 추운 때, lcc: 저가항공 }
+export const SMART_TODOS = [
+  { key: 'lcc-bag', when: (c) => c.lcc, off: -3, content: '수하물 규정 확인 (저가항공: 기내 7kg 제한·부치는 짐 따로 구매)' },
+  { key: 'airport-time', when: (c) => c.departAt, off: 0, content: (c) => `공항 도착 ${c.departAt} 전 (출발 2~3시간 전)` },
+];
+export const SMART_PACKS = [
+  { key: 'beach-swim', when: (c) => c.beach, cat: '바다', item: '수영복' },
+  { key: 'beach-aqua', when: (c) => c.beach, cat: '바다', item: '아쿠아슈즈' },
+  { key: 'beach-dry', when: (c) => c.beach, cat: '바다', item: '방수팩·비치백' },
+  { key: 'hot-bug', when: (c) => c.hot, cat: '더운 곳', item: '모기 기피제' },
+  { key: 'hot-jacket', when: (c) => c.hot, cat: '더운 곳', item: '가벼운 겉옷 (비행기·실내 에어컨)' },
+  { key: 'hot-fan', when: (c) => c.hot, cat: '더운 곳', item: '휴대용 선풍기' },
+  { key: 'cold-pad', when: (c) => c.cold, cat: '추운 날씨', item: '패딩·두꺼운 겉옷' },
+  { key: 'cold-heat', when: (c) => c.cold, cat: '추운 날씨', item: '핫팩' },
+  { key: 'cold-lotion', when: (c) => c.cold, cat: '추운 날씨', item: '보습제·립밤' },
+];
+export const LCC_CODES = ['7C', 'LJ', 'TW', 'BX', 'RS', 'ZE', 'YP', 'VJ', 'QH', '5J', 'DG', 'Z2', 'AK', 'D7', 'FD', 'QZ', 'MM', 'GK', 'BC', 'TR', 'SL', 'DD', 'JQ', '3K', 'IT', '9C', 'HO', 'UO', 'HX'];
+export const BEACH_PLACES = /(phu quoc|nha trang|da nang|danang|mui ne|quy nhon|bali|lombok|cebu|boracay|bohol|palawan|el nido|phuket|krabi|koh samui|pattaya|hua hin|kota kinabalu|langkawi|penang|guam|saipan|okinawa|jeju|honolulu|hawaii|maui|cancun|maldives|mauritius|nusa|gili|hainan|sanya|푸꾸옥|나트랑|다낭|발리|세부|보라카이|보홀|팔라완|푸껫|끄라비|코사무이|파타야|코타키나발루|랑카위|괌|사이판|오키나와|제주|하와이|몰디브|싼야)/i;
 
 // 현지 긴급번호 (경찰·구급 등) — 자주 가는 나라만. 없는 나라는 외교부 국가별 정보 링크로.
 export const EMERGENCY_NUMBERS = {

@@ -39,6 +39,11 @@ export default async function prep({ params, query }) {
     tasks = await store.list('tasks', trip.id);
   }
 
+  // 여행에 맞춰 할 일·준비물 더하기 (바다·더운 곳·추운 때·저가항공, 공항 도착 시각, 바우처 자동 완료)
+  const smart = await import('../data/prep-smart.js').then((m) => m.smartPrep(trip, dest)).catch(() => null);
+  if (smart?.changed) tasks = await store.list('tasks', trip.id);
+  const why = smart ? [smart.conditions.beach && '바다', smart.conditions.hot && '더운 곳', smart.conditions.cold && '추운 날씨', smart.conditions.lcc && '저가항공'].filter(Boolean) : [];
+
   const todos = tasks.filter((t) => !t.is_packing).sort((a, b) => (a.due_offset ?? 0) - (b.due_offset ?? 0) || a.sort - b.sort);
   const packs = tasks.filter((t) => t.is_packing).sort((a, b) => a.sort - b.sort);
   const today = new Date(new Date().toDateString());
@@ -78,6 +83,7 @@ export default async function prep({ params, query }) {
     return html`
       <section class="card">
         <div class="row-between"><h2 class="h3" style="margin:0">준비물</h2><span class="small muted">${packs.filter((t) => t.done).length} / ${packs.length} 챙김</span></div>
+        ${why.length ? html`<p class="hint" style="margin:4px 0 0">이번 여행(${why.join('·')})에 맞춰 필요한 것을 더 넣었어요. 필요 없는 건 지우면 다시 안 생겨요.</p>` : ''}
         <div class="pack-groups">
           ${[...groups].map(([g, list]) => html`
             <div class="pack-group">
@@ -175,7 +181,8 @@ export default async function prep({ params, query }) {
       root.querySelector('#em-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const f = Object.fromEntries(new FormData(e.target));
-        await store.updateTrip(trip.id, { emergency: f });
+        const cur = (await store.getTrip(trip.id))?.emergency || {};
+        await store.updateTrip(trip.id, { emergency: { ...f, _auto: cur._auto || [] } });
         toast('비상 정보를 저장했어요');
       });
       const entry = root.querySelector('#entry');
