@@ -8,9 +8,12 @@ import { normalize, legText } from '../ui/itinerary.js';
 import { listBookings } from '../data/bookings.js';
 import { EMERGENCY_NUMBERS, CONSULAR_CALL, PHRASES, COUNTRY_LANG, LANG_NAME } from '../data/templates.js';
 import { go } from '../router.js';
+import { hoursText } from '../data/places.js';
 
 const PARTS = [
   { key: 'plan', label: '일정표', on: true },
+  { key: 'photo', label: '　└ 장소마다 사진·설명 넣기 (대표 사진·작은 사진·개요·평점·영업시간)', on: true },
+  { key: 'pageDay', label: '　└ 일차마다 새 페이지 (하루 끝나면 그 장만 버리기)', on: true },
   { key: 'book', label: '예약 정보 (항공·숙소·예약번호)', on: true },
   { key: 'stay', label: '숙소 주소 카드 (택시 기사에게 보여 주기)', on: true },
   { key: 'sos', label: '비상 연락처', on: true },
@@ -44,20 +47,25 @@ export default async function print({ params, query }) {
   const lang = COUNTRY_LANG[dest?.country] || 'en';
   const packs = tasks.filter((t) => t.is_packing).sort((a, b) => a.sort - b.sort);
 
+  // 사진·설명을 붙일 장소 (숙소·공항 이동은 빼고)
+  const detStops = [];
+  const wantDet = on.plan && on.photo;
   const planPart = html`
-    <section class="pr-sec">
+    <section class="pr-sec pr-plan">
       <h2>일정표</h2>
       ${items.length ? [...Array(dayCount)].map((_, i) => {
         const d = i + 1;
         const list = items.filter((x) => x.day === d).map(normalize);
         if (!list.length) return '';
         return html`
-          <div class="pr-day">
+          <div class="pr-day ${on.pageDay && d > 1 ? 'pr-break' : ''}">
             <h3>${d}일차 <span>${dateOf(d)}</span></h3>
             <table class="pr-table">
               ${list.map((it) => it.kind === 'leg'
                 ? html`<tr class="pr-leg"><td></td><td>↓ ${legText(it)}</td></tr>`
-                : html`<tr><td class="pr-time">${it.time || ''}</td><td><b data-tr="name">${it.name}</b>${it.tag ? html` <span class="pr-tag">${it.tag}</span>` : ''}${it.note ? html`<div class="pr-note">${it.note}</div>` : ''}</td></tr>`)}
+                : html`<tr><td class="pr-time">${it.time || ''}</td><td><b data-tr="name">${it.name}</b>${it.tag ? html` <span class="pr-tag">${it.tag}</span>` : ''}${it.note ? html`<div class="pr-note">${it.note}</div>` : ''}${
+                  wantDet && !['숙소', '이동'].includes(it.tag) && !/공항|airport/i.test(it.name || '')
+                    ? html`<div class="pr-det" data-det="${detStops.push({ ...it, date: trip.start_date ? addDays(trip.start_date, d - 1) : null }) - 1}"><span class="pr-muted">사진·설명 불러오는 중…</span></div>` : ''}</td></tr>`)}
             </table>
           </div>`;
       }) : html`<p class="pr-muted">아직 짠 일정이 없어요.</p>`}
@@ -133,12 +141,12 @@ export default async function print({ params, query }) {
         </section>
         <p class="hint">아래가 인쇄될 모습이에요.</p>
       </div>
-      <article class="pr-doc">
+      <article class="pr-doc ${on.pageDay ? 'by-day' : ''}">
         <header class="pr-head">
           <h1>${trip.title}</h1>
           <div>${dest?.name || ''} · ${tripRange(trip)}${trip.people ? ` · ${trip.people}명` : ''}</div>
         </header>
-        ${PARTS.filter((p) => on[p.key]).map((p) => parts[p.key])}
+        ${PARTS.filter((p) => on[p.key] && parts[p.key]).map((p) => parts[p.key])}
         <footer class="pr-foot">Trip Log · ${new Date().toLocaleDateString('ko-KR')} 기준</footer>
       </article>
     </div>`;
@@ -154,7 +162,40 @@ export default async function print({ params, query }) {
         go(`/trip/${trip.id}/print?${new URLSearchParams(Object.fromEntries(Object.entries(next).map(([k, v]) => [k, v ? '1' : '0'])))}`, { replace: true });
       }));
       // 번역(장소 이름)이 붙을 시간을 잠깐 준 뒤 인쇄
-      root.querySelector('#do-print').addEventListener('click', () => setTimeout(() => window.print(), 300));
+      const btn = root.querySelector('#do-print');
+      btn.addEventListener('click', () => setTimeout(() => window.print(), 300));
+      if (detStops.length) fillDetails(root, detStops, btn);
     },
   };
+}
+
+// 장소별 사진·설명 채우기 (3곳씩 동시에). 다 끝날 때까지 인쇄 버튼에 진행 표시
+async function fillDetails(root, stops, btn) {
+  const { stopDetails } = await import('../data/stop-details.js');
+  const label = btn.innerHTML;
+  let done = 0;
+  const show = () => { btn.innerHTML = done < stops.length ? `사진·설명 불러오는 중 ${done}/${stops.length}` : label; btn.disabled = done < stops.length; };
+  show();
+  const one = async (i) => {
+    const st = stops[i];
+    const el = root.querySelector(`[data-det="${i}"]`);
+    const d = await stopDetails(st).catch(() => null);
+    if (el && el.isConnected) {
+      const hrs = d?.hours ? hoursText({ hours: d.hours }, st.date) : '';
+      const info = [d?.type, d?.rating ? `★ ${d.rating} (${Number(d.reviews || 0).toLocaleString('ko-KR')})` : '', hrs && `영업 ${hrs}`].filter(Boolean).join(' · ');
+      el.innerHTML = !d || (!d.photo && !d.summary && !info) ? '' : String(html`
+        ${d.photo ? html`<div class="pr-photos"><img class="pr-main" src="${d.photo}" alt="">${d.photos.length ? html`<div class="pr-subs">${d.photos.slice(0, 2).map((u) => html`<img src="${u}" alt="">`)}</div>` : ''}</div>` : ''}
+        <div class="pr-info">
+          ${info ? html`<div class="pr-meta">${info}</div>` : ''}
+          ${d.summary ? html`<p class="pr-sum" ${d.summaryLang === 'ko' ? '' : html`data-tr`}>${d.summary}</p>` : ''}
+          ${d.address ? html`<div class="pr-muted">${d.address}</div>` : ''}
+        </div>`);
+    }
+    done++; show();
+  };
+  let next = 0;
+  await Promise.all([0, 1, 2].map(async () => { while (next < stops.length) await one(next++); }));
+  // 사진이 다 뜬 뒤 인쇄되도록 이미지 로딩을 잠깐 기다린다
+  await Promise.all([...root.querySelectorAll('.pr-det img')].map((img) => (img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; setTimeout(r, 5000); }))));
+  done = stops.length; show();
 }

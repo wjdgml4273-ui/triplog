@@ -968,3 +968,23 @@ input.input::-webkit-datetime-edit { padding: 0; }
   .imp-row { grid-template-columns: 24px 1fr 1fr; }
   .imp-main { grid-column: 1 / -1; }
 }
+/* 인쇄: 장소별 사진·설명 */
+.pr-det { display: grid; grid-template-columns: 200px 1fr; gap: 10px; margin: 6px 0 10px; break-inside: avoid; }
+.pr-det:empty { display: none; }
+.pr-photos { display: grid; gap: 4px; }
+.pr-main { width: 200px; height: 130px; object-fit: cover; border-radius: 6px; display: block; }
+.pr-subs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.pr-subs img { width: 100%; height: 62px; object-fit: cover; border-radius: 4px; display: block; }
+.pr-info { min-width: 0; font-size: 12.5px; }
+.pr-meta { font-weight: 600; color: #333; margin-bottom: 4px; }
+.pr-sum { margin: 0 0 4px; color: #222; line-height: 1.5; }
+.pr-table tr { break-inside: avoid; }
+@media (max-width: 520px) { .pr-det { grid-template-columns: 1fr; } .pr-main { width: 100%; height: 160px; } }
+@media print {
+  .pr-break { break-before: page; }
+  .pr-det { grid-template-columns: 52mm 1fr; }
+  .pr-main { width: 52mm; height: 34mm; }
+  .pr-subs img { height: 16mm; }
+  .pr-info { font-size: 9.5pt; }
+}
+@media print { .pr-doc.by-day .pr-plan + .pr-sec { break-before: page; } }

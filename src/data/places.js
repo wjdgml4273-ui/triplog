@@ -14,6 +14,8 @@ const FIELDS = ['id', 'displayName', 'location', 'formattedAddress', 'rating', '
 function toPlace(p) {
   let photo = null;
   try { photo = p.photos?.[0]?.getURI({ maxWidth: 640 }) || null; } catch { /* 사진 없음 */ }
+  let photos = [];
+  try { photos = (p.photos || []).slice(1, 4).map((x) => x.getURI({ maxWidth: 400 })).filter(Boolean); } catch { /* 없음 */ }
   return {
     gid: p.id,
     name: p.displayName,
@@ -26,6 +28,7 @@ function toPlace(p) {
     typeLabel: p.primaryTypeDisplayName || '',
     types: p.types || [],
     photo,
+    photos, // 대표 사진 말고 몇 장 더 (인쇄용 상세 일정)
     url: p.googleMapsURI || null,
     hours: hoursOf(p.regularOpeningHours),
   };
