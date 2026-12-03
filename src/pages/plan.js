@@ -423,6 +423,16 @@ function stayLinks({ trip, dest, people, nights }) {
   ];
 }
 
+// 숙소 하나를 그 날짜로 바로 찾는 예약 사이트 링크
+function hotelLinks(name, ci, co, people) {
+  const q = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v != null))).toString();
+  return [
+    { name: '아고다', url: `https://www.agoda.com/ko-kr/search?${q({ textToSearch: name, checkIn: ci, checkOut: co, adults: people, rooms: 1 })}` },
+    { name: '부킹닷컴', url: `https://www.booking.com/searchresults.ko.html?${q({ ss: name, checkin: ci, checkout: co, group_adults: people, no_rooms: 1 })}` },
+    { name: '트립닷컴', url: `https://kr.trip.com/hotels/list?${q({ keyword: name, checkin: ci?.replaceAll('-', '/'), checkout: co?.replaceAll('-', '/'), adult: people })}` },
+  ];
+}
+
 function stayTab(ctx) {
   const { stays, nights, dest, query, spots, trip } = ctx;
   const center = spots.length ? { lat: spots.reduce((a, p) => a + p.lat, 0) / spots.length, lng: spots.reduce((a, p) => a + p.lng, 0) / spots.length } : null;
@@ -501,7 +511,14 @@ function stayTab(ctx) {
             ${s.pros ? html`<p class="pc pc-pro"><span>장점</span>${s.pros}</p>` : ''}
             ${s.cons ? html`<p class="pc pc-con"><span>단점</span>${s.cons}</p>` : ''}
             <div class="stay-links small">
-              ${s.url ? html`<a href="${s.url}" target="_blank" rel="noopener">예약 페이지</a>` : ''}
+              ${s.url && !/google\.|goo\.gl/.test(s.url) ? html`<a href="${s.url}" target="_blank" rel="noopener">예약 페이지</a>` : ''}
+              ${(() => {
+                // 이 숙소 이름 + 묵는 날짜(정한 밤)로 바로 검색되는 예약 사이트
+                const r = stayNights(s, nights);
+                const ci = trip.start_date ? addDays(trip.start_date, (s.picked && s.night_from ? r.from : 1) - 1) : null;
+                const co = trip.start_date ? addDays(trip.start_date, s.picked && s.night_from ? r.to : nights) : null;
+                return hotelLinks(s.name, ci, co, ctx.people).map((l) => html`<a href="${l.url}" target="_blank" rel="noopener">${l.name}</a>`);
+              })()}
               <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.name} ${dest?.name_en || dest?.name || ''}`)}" target="_blank" rel="noopener">구글 지도</a>
             </div>
             <div class="stay-actions">
