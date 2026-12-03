@@ -453,7 +453,7 @@ function stayTab(ctx) {
     <section class="card">
       <h2 class="h3" style="margin-top:0">밤마다 묵는 곳</h2>
       <ol class="night-line">${sp.byNight.map((st, i) => html`
-        <li class="${st ? '' : 'is-empty'} ${sp.double.includes(i + 1) ? 'is-double' : ''}"><span class="muted small">${i + 1}박 · ${nightDate(i + 1)}</span><b>${st ? st.name : '정한 숙소 없음'}</b></li>`)}</ol>
+        <li class="${st ? '' : 'is-empty'} ${sp.double.includes(i + 1) ? 'is-double' : ''}"><span class="muted small">${i + 1}박 · ${nightDate(i + 1)}</span>${st ? html`<b data-tr="name">${st.name}</b>` : html`<b>정한 숙소 없음</b>`}</li>`)}</ol>
       ${sp.none.length ? html`<p class="small warn" style="margin:8px 0 0">${sp.none.map((k) => `${k}박째`).join(', ')} 밤에 묵을 숙소가 없어요. 숙소 카드에서 몇 박째에 묵는지 정해 주세요.</p>` : ''}
       ${sp.double.length ? html`<p class="small warn" style="margin:8px 0 0">${sp.double.map((k) => `${k}박째`).join(', ')} 밤에 숙소가 두 곳이에요. 한 곳만 남기세요.</p>` : ''}
       <p class="hint">숙소를 옮기는 날은 아침에 체크아웃하고 저녁에 새 숙소로 가도록 일정이 짜여요.</p>
@@ -484,7 +484,7 @@ function stayTab(ctx) {
           ${s.photo_url ? html`<img class="stay-img" src="${s.photo_url}" alt="" loading="lazy">` : html`<div class="stay-img stay-img-empty" aria-hidden="true">${icon('trips', 28, 1.4)}</div>`}
           <div class="stay-body">
             <div class="row-between">
-              <div><b class="stay-name">${s.name}</b>${s.area ? html`<div class="muted small">${s.area}</div>` : ''}</div>
+              <div><b class="stay-name" data-tr="name">${s.name}</b>${s.area ? html`<div class="muted small">${s.area}</div>` : ''}</div>
               ${s.picked ? html`<span class="tag-ok">정함</span>` : s.price_krw && s.price_krw === cheapest && stays.length > 1 ? html`<span class="tag-best">가장 쌈</span>` : ''}
             </div>
             <div class="stay-price">
@@ -803,7 +803,7 @@ function bookTab(ctx) {
         <li class="${b.status === '취소' ? 'is-off' : ''}" data-id="${b.id}">
           <span class="book-kind">${b.kind}</span>
           <span class="book-main">
-            <b>${b.title}</b>
+            <b data-tr="name">${b.title}</b>
             <span class="muted small">${[b.on_date && `${fmtShort(b.on_date)}${b.at_time ? ` ${b.at_time}` : ''}`, b.confirmation && `예약번호 ${b.confirmation}`, b.price_krw && `${won(b.price_krw)}원`].filter(Boolean).join(' · ')}</span>
             <span class="book-acts">
               <span class="${STATUS_CLS[b.status] || 'tag-ok'} tag-xs">${b.status}</span>
