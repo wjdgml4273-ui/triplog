@@ -1104,3 +1104,12 @@ details.add-fold { margin-top: 10px; } details.add-fold > summary { cursor: poin
 .bw-more > summary::-webkit-details-marker { display: none; }
 .bw-more[open] > summary { margin-bottom: 4px; }
 .book-money { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--sea-tint, #e6f1f5); line-height: 1.6; }
+.meter { display: flex; }
+.meter i { flex: none; }
+.meter i.resv { background: repeating-linear-gradient(45deg, rgba(23,96,124,.35) 0 4px, rgba(23,96,124,.18) 4px 8px); border-radius: 0 4px 4px 0; }
+.meter i:not(.resv) + i.resv { border-radius: 0 4px 4px 0; }
+.unpaid { margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--line-2, #cfd8df); }
+.unpaid ul { list-style: none; margin: 0; padding: 0; }
+.unpaid li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line-2, #e3e8ec); }
+.unpaid li:first-child { border-top: none; }
+.unpaid .tr-orig { display: inline; margin-left: 4px; }

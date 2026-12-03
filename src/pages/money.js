@@ -30,6 +30,9 @@ export default async function money({ params, query }) {
   const paidB = liveB.filter((b) => b.status === '결제 완료');
   const unpaidB = liveB.filter((b) => b.status !== '결제 완료');
   const sumOf = (l) => l.reduce((s2, b) => s2 + b.price_krw, 0);
+  // 아직 안 낸 예약도 막대에 연하게 (예약했지만 결제는 현장·나중에)
+  const KIND_CAT = { 항공: '항공', 숙소: '숙소', '투어·입장권': '투어·입장료', '교통·렌터카': '교통', 보험: '기타', 기타: '기타' };
+  const reserved = (cat) => sumOf(unpaidB.filter((b) => (KIND_CAT[b.kind] || '기타') === cat));
   const rates = fx?.rates;
   const curs = [...new Set([local, 'KRW', 'USD'].filter(Boolean))];
   const spent = (cat) => expenses.filter((e) => !cat || e.category === cat).reduce((s, e) => s + (e.amount_krw || 0), 0);
@@ -56,16 +59,22 @@ export default async function money({ params, query }) {
         ${liveB.length ? html`
           <p class="small book-money">
             예약 ${liveB.length}건 ${won(sumOf(liveB))}원은 예산에 자동으로 들어가 있어요.${paidB.length ? html` 그중 결제 완료 <b>${won(sumOf(paidB))}원</b>은 쓴 돈에도 들어가요.` : ''}
-            ${unpaidB.length ? html`<br>아직 안 낸 예약 ${unpaidB.length}건 <b>${won(sumOf(unpaidB))}원</b> (${unpaidB.map((b) => b.title).slice(0, 3).join(', ')}${unpaidB.length > 3 ? ' 등' : ''}). 결제했으면 <a href="#/trip/${trip.id}/plan?tab=book">예약 모음</a>에서 '결제 완료'로 바꾸세요.` : ''}
-          </p>` : ''}
+          </p>
+          ${unpaidB.length ? html`
+            <div class="unpaid">
+              <p class="small" style="margin:0 0 6px"><b>아직 '결제 전'인 예약</b> — 이미 냈으면 [결제했어요]를 누르면 쓴 돈에 들어가요. 현장에서 낼 거면 그대로 두세요.</p>
+              <ul>${unpaidB.map((b) => html`<li><span><span data-tr="name">${b.title}</span> <span class="muted small">${b.kind}</span></span><b class="num">${won(b.price_krw)}원</b><button type="button" class="btn btn-small js-paid" data-id="${b.id}">결제했어요</button></li>`)}</ul>
+            </div>` : ''}` : ''}
         ${totalBudget ? html`
           <ul class="spend-list">
             ${BUDGET_CATS.filter((c) => budget(c) || spent(c)).map((c) => {
-              const b = budget(c), s = spent(c);
+              const b = budget(c), s = spent(c), r = reserved(c);
               const pct = b ? Math.min(100, Math.round((s / b) * 100)) : 100;
-              return html`<li><span>${c}</span><span class="meter" role="img" aria-label="${c} 예산 ${won(b)}원 중 ${won(s)}원"><i class="${b && s > b ? 'over' : ''}" style="width:${pct}%"></i></span><span class="num small">${won(s)} / ${b ? won(b) : '예산 없음'}</span></li>`;
+              const rpct = b ? Math.min(100 - pct, Math.round((r / b) * 100)) : 0;
+              return html`<li><span>${c}</span><span class="meter" role="img" aria-label="${c} 예산 ${won(b)}원 중 쓴 돈 ${won(s)}원${r ? `, 결제 전 예약 ${won(r)}원` : ''}"><i class="${b && s > b ? 'over' : ''}" style="width:${pct}%"></i>${r ? html`<i class="resv" style="width:${rpct}%"></i>` : ''}</span><span class="num small">${won(s)}${r ? html`<span class="muted"> +예약 ${won(r)}</span>` : ''} / ${b ? won(b) : '예산 없음'}</span></li>`;
             })}
-          </ul>` : html`<p class="hint">예산을 넣으면 항목별로 얼마나 썼는지 비교해요. <a href="#/trip/${trip.id}/plan?tab=budget">예산 넣기</a></p>`}
+          </ul>
+          <p class="hint" style="margin-top:8px">진한 막대 = 쓴 돈 (결제한 예약 + 여행 중 적은 돈) · 연한 막대 = 예약했지만 아직 안 낸 돈. 식비·교통 같은 항목은 여행 중에 아래 [쓴 돈 적기]로 적으면 차요.</p>` : html`<p class="hint">예산을 넣으면 항목별로 얼마나 썼는지 비교해요. <a href="#/trip/${trip.id}/plan?tab=budget">예산 넣기</a></p>`}
       </section>
 
       <form id="exp-form" class="card grid-form">
@@ -104,6 +113,15 @@ export default async function money({ params, query }) {
     body,
     mount(root) {
       const reload = () => go(`/trip/${trip.id}/money?k=${Date.now()}`, { replace: true });
+      // 결제했어요 → 예약을 '결제 완료'로 (쓴 돈에 한 줄 생김)
+      root.querySelectorAll('.js-paid').forEach((btn) => btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        const { saveBooking } = await import('../data/bookings.js');
+        const b = bookings.find((x) => x.id === btn.dataset.id);
+        await saveBooking(trip.id, { status: '결제 완료' }, b.id).catch((e) => { toast(e.message); btn.disabled = false; });
+        toast('결제 완료로 바꿨어요');
+        reload();
+      }));
       const form = root.querySelector('#exp-form');
       const conv = root.querySelector('#conv');
       const showConv = () => {
