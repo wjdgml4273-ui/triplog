@@ -83,6 +83,7 @@ export async function mountTripMap(el, stops, legs, { animate = true, legMs = 10
     node.querySelector('i').textContent = s.label || '';
     node.querySelector('i').style.background = PIN_COLORS[s.tag] || '#13233A';
     node.querySelector('b').textContent = s.name;
+    node.querySelector('b').setAttribute('data-tr', ''); // 지도 위 이름도 한국어로 (원래 이름은 말풍선)
     seen.set(k, node);
     pinNodes.push(node);
     new AdvancedMarkerElement({ map, position: { lat: s.lat, lng: s.lng }, content: node, title: s.name, zIndex: s.tag === '관광' ? 3 : 2 });
@@ -228,6 +229,7 @@ export async function mountPlacesMap(el, places, { isOn = () => false, onClick, 
     const node = document.createElement('div');
     node.innerHTML = '<i></i><b></b>';
     node.querySelector('b').textContent = p.name;
+    node.querySelector('b').setAttribute('data-tr', '');
     draw(p, node);
     nodes.set(p.gid, [p, node]);
     const m = new AdvancedMarkerElement({ map, position: { lat: p.lat, lng: p.lng }, content: node, title: p.name, gmpClickable: true });

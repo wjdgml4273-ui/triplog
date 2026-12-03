@@ -1,4 +1,5 @@
 // 2 시기: 후보 기간을 날씨·연차·성수기·항공권으로 나란히 비교하고 출발일을 정한다
+import { tripNav } from '../ui/trip-nav.js';
 import { html, fmtShort, addDays, parseDate, toast, localToday } from '../ui/util.js';
 import { icon } from '../ui/icons.js';
 import { store, catalog, confirmDates, tripDest } from '../data/store.js';
@@ -155,7 +156,7 @@ export default async function timing({ params, query }) {
 
   const body = html`
     <div class="page page-wide-cards">
-      <a class="crumb" href="#/trip/${trip.id}">${icon('back', 16, 2)}${trip.title}</a>
+      ${tripNav(trip, 'home')}
       <h1 class="display-sm" style="margin-top:0">언제 갈까요?</h1>
       <p class="lead">${summary}</p>
 

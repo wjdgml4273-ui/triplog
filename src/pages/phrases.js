@@ -1,4 +1,5 @@
 // 6 여행 중: 현지어 카드 — 누르면 화면 가득 크게 (현지 사람에게 보여 주기)
+import { tripNav } from '../ui/trip-nav.js';
 import { html, toast } from '../ui/util.js';
 import { icon } from '../ui/icons.js';
 import { store, tripDest } from '../data/store.js';
@@ -17,7 +18,7 @@ export default async function phrases({ params, query }) {
 
   const body = html`
     <div class="page page-narrow">
-      <a class="crumb" href="#/trip/${trip.id}/now">${icon('back', 16, 2)}여행 중</a>
+      ${tripNav(trip, 'today')}
       <h1 class="display-sm" style="margin-top:0">현지어 카드</h1>
       <div class="seg" role="group" aria-label="언어">
         ${Object.keys(PHRASES).map((l) => html`<a class="seg-btn" href="#/trip/${trip.id}/phrases?lang=${l}" ${l === lang ? html`aria-current="true"` : ''}>${LANG_NAME[l]}</a>`)}

@@ -1,4 +1,5 @@
 // 3 계획: 항공권 가격 기록 · 숙소 후보 비교 · 예산
+import { tripNav } from '../ui/trip-nav.js';
 import { html, fmtShort, addDays, toast, localToday } from '../ui/util.js';
 import { icon } from '../ui/icons.js';
 import { store, catalog, tripDest } from '../data/store.js';
@@ -68,11 +69,12 @@ export default async function plan({ params, query }) {
 
   const body = html`
     <div class="page page-wide-cards">
-      <a class="crumb" href="#/trip/${trip.id}">${icon('back', 16, 2)}${trip.title}</a>
-      <h1 class="display-sm" style="margin-top:0">계획</h1>
+      ${tripNav(trip, tab === 'budget' ? 'money' : 'book')}
+      <h1 class="display-sm" style="margin-top:0">${tab === 'budget' ? '예산' : '항공·숙소'}</h1>
       <p class="lead">${trip.start_date ? `${fmtShort(trip.start_date)} – ${fmtShort(addDays(trip.start_date, nights))} · ${nights}박 · ${people}명` : html`날짜가 아직 없어요. <a href="#/trip/${trip.id}/timing">언제 갈지 먼저 정하면</a> 검색 링크가 날짜대로 열려요.`}</p>
-      <nav class="tabs" aria-label="계획 항목">
-        ${TABS.map((t) => html`<a class="tab" href="#/trip/${trip.id}/plan?tab=${t.key}" ${t.key === tab ? html`aria-current="page"` : ''}>${t.label}</a>`)}
+      ${tab === 'budget' ? html`<p class="small"><a href="#/trip/${trip.id}/money">← 쓴 돈 보기·경비 적기</a></p>` : ''}
+      <nav class="tabs" aria-label="계획 항목" ${tab === 'budget' ? 'hidden' : ''}>
+        ${TABS.filter((t) => t.key !== 'budget').map((t) => html`<a class="tab" href="#/trip/${trip.id}/plan?tab=${t.key}" ${t.key === tab ? html`aria-current="page"` : ''}>${t.label}</a>`)}
       </nav>
       <div class="tab-body">
         ${tab === 'flight' ? flightTab(ctx) : tab === 'stay' ? stayTab(ctx) : tab === 'book' ? bookTab(ctx) : budgetTab(ctx)}

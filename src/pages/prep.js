@@ -1,4 +1,5 @@
 // 5 준비: D-day 할 일 · 준비물 · 입국·비상 정보 · 예약 서류
+import { tripNav } from '../ui/trip-nav.js';
 import { html, addDays, fmtMD, dday, parseDate, toast } from '../ui/util.js';
 import { icon } from '../ui/icons.js';
 import { store, tripDest } from '../data/store.js';
@@ -154,7 +155,7 @@ export default async function prep({ params, query }) {
   const d = dday(trip.start_date);
   const body = html`
     <div class="page page-wide-cards">
-      <a class="crumb" href="#/trip/${trip.id}">${icon('back', 16, 2)}${trip.title}</a>
+      ${tripNav(trip, 'prep')}
       <h1 class="display-sm" style="margin-top:0">준비 ${d ? html`<span class="badge-amber" style="font-size:16px;vertical-align:middle">${d}</span>` : ''}</h1>
       <nav class="tabs" aria-label="준비 항목">
         ${TABS.map((t) => html`<a class="tab" href="#/trip/${trip.id}/prep?tab=${t.key}" ${t.key === tab ? html`aria-current="page"` : ''}>${t.label}</a>`)}

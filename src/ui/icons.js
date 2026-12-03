@@ -29,6 +29,8 @@ const P = {
   up: '<path d="M6 14l6-6 6 6"/>',
   doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 17v-6"/><path d="M9.5 13.5L12 11l2.5 2.5"/>',
   map: '<path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+  plane: '<path d="M10.5 21l1.5-1.5v-5l8 3V16l-8-5V5.5a1.5 1.5 0 0 0-3 0V11l-8 5v1.5l8-3v5L7.5 21z"/>',
+  wallet: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/><path d="M6 6V5a2 2 0 0 1 2-2h8"/>',
 };
 
 export function icon(name, size = 20, stroke = 1.8) {

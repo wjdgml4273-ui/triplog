@@ -1,5 +1,6 @@
 // 4 여행 홈: 항공 요약 카드 + 일차 탭 + 동선 지도 + 일정
 // 지도는 M3에서 구글 Maps JavaScript API + Routes API로 교체한다. 지금은 좌표로 그린 미리보기.
+import { tripNav } from '../ui/trip-nav.js';
 import { html, dday, tripRange, fmtShort, addDays, parseDate, gmapsRouteUrl, toast } from '../ui/util.js';
 import { icon } from '../ui/icons.js';
 import { store, catalog, tripDest } from '../data/store.js';
@@ -131,6 +132,7 @@ export default async function trip({ params, query }) {
 
   const body = html`
     <div class="page trip-page">
+      ${tripNav(t, 'home')}
       <div class="trip-head">
         <h1 class="h1">${t.title}</h1>
         <details class="menu">

@@ -1,4 +1,5 @@
 // 6 여행 중: 지금 뭐 하지? — 오늘 일정에서 다음 장소, 길찾기·그랩, 오늘 날씨, 바로가기
+import { tripNav } from '../ui/trip-nav.js';
 import { ongoingTrip } from '../ui/shell.js';
 import { html, addDays, parseDate, fmtMD, localToday } from '../ui/util.js';
 import { icon } from '../ui/icons.js';
@@ -36,13 +37,15 @@ export default async function now({ params, query }) {
 
   const body = html`
     <div class="page page-narrow now-page">
-      <a class="crumb" href="#/trip/${trip.id}?day=${day}">${icon('back', 16, 2)}${trip.title}</a>
+      ${tripNav(trip, 'today')}
       <div class="row-between" style="align-items:center">
-        <h1 class="display-sm" style="margin:0">${live ? '지금 뭐 하지?' : `${day}일차 미리보기`}</h1>
+        <h1 class="display-sm" style="margin:0">${live ? '지금 뭐 하지?' : '여행 당일 화면'}</h1>
         <span class="small muted">${date ? fmtMD(date) : ''}${live ? ` · ${t}` : ''}</span>
       </div>
-      ${live ? '' : html`<p class="hint">오늘은 여행 기간이 아니라 미리 보여 드려요. 여행 중에는 이 화면이 오늘 날짜와 지금 시간에 맞춰 열려요.</p>
-        <nav class="day-tabs" aria-label="일차">${Array.from({ length: dayCount }, (_, i) => html`<a class="day-tab" href="#/trip/${trip.id}/now?day=${i + 1}" ${i + 1 === day ? html`aria-current="true"` : ''}><span class="dt-top">${i + 1}일</span></a>`)}</nav>`}
+      ${live ? '' : html`<div class="card now-explain">
+        <b>여행 기간에 앱을 열면 이 화면이 먼저 나와요.</b>
+        <p class="small muted" style="margin:6px 0 0">지금 시간에 맞춰 <b>다음 갈 곳</b>을 크게 보여 주고, 길찾기·그랩·오늘 날씨·경비 적기를 한 번에 눌러요. 아래는 ${day}일차로 만든 예시예요. 일정은 [일정] 탭에서 보고 고치면 돼요.</p>
+      </div>`}
 
       <div class="weather-note" id="now-wx">${icon('sun', 16)}<span>날씨 불러오는 중…</span></div>
 
@@ -50,7 +53,7 @@ export default async function now({ params, query }) {
         <section class="next-card">
           <span class="small">${live ? '다음 장소' : '첫 장소'}</span>
           <div class="next-time num">${next.start_time || ''}</div>
-          <h2 class="next-name">${next.title}</h2>
+          <h2 class="next-name" data-tr="name">${next.title}</h2>
           ${next.note ? html`<p class="next-note">${next.note}</p>` : ''}
           ${next.rain_alt ? html`<p class="stop-rain">${icon('rain', 14, 2)}비 오면: ${next.rain_alt}</p>` : ''}
           ${legBefore ? html`<p class="small next-leg">${icon(legBefore.travel_mode === 'walking' ? 'walk' : legBefore.travel_mode === 'sea' ? 'wave' : 'car', 16, 2)}${legText({ mode: legBefore.travel_mode, minutes: legBefore.travel_minutes, km: legBefore.travel_km, estimated: legBefore.travel_estimated })}</p>` : ''}
@@ -63,11 +66,11 @@ export default async function now({ params, query }) {
             <p class="hint">그랩은 휴대폰에 앱이 깔려 있어야 열려요. 목적지가 안 들어가면 앱에서 장소 이름을 붙여 넣으세요.</p>` : ''}
         </section>` : html`<div class="card empty-card"><b>이날 일정이 없어요</b><a class="btn btn-small" href="#/trip/${trip.id}/auto">일정 짜기</a></div>`}
 
-      ${stops.length > 1 ? html`
+      ${live && stops.length > 1 ? html`
         <section class="card">
-          <h2 class="h3">${day}일차 전체</h2>
+          <h2 class="h3">오늘 일정</h2>
           <ol class="mini-plan">
-            ${stops.map((s, i) => html`<li class="${s === next ? 'is-next' : live && i < nextIdx ? 'is-past' : ''}"><span class="num">${s.start_time || ''}</span><span>${s.title}</span></li>`)}
+            ${stops.map((s, i) => html`<li class="${s === next ? 'is-next' : live && i < nextIdx ? 'is-past' : ''}"><span class="num">${s.start_time || ''}</span><span data-tr="name">${s.title}</span></li>`)}
           </ol>
         </section>` : ''}
 

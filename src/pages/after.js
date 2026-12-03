@@ -1,4 +1,5 @@
 // 7 다녀온 후: 날짜별 기록(사진·일기) · 자동 요약 · 장소 평점 · 다음 여행에 복사
+import { tripNav } from '../ui/trip-nav.js';
 import { html, addDays, fmtMD, fmtDateLong, tripRange, toast } from '../ui/util.js';
 import { icon } from '../ui/icons.js';
 import { store, tripDest } from '../data/store.js';
@@ -125,7 +126,7 @@ export default async function after({ params, query }) {
 
   const body = html`
     <div class="page page-wide-cards">
-      <a class="crumb" href="#/trip/${trip.id}">${icon('back', 16, 2)}${trip.title}</a>
+      ${tripNav(trip, 'after')}
       <h1 class="display-sm" style="margin-top:0">다녀온 후</h1>
       <nav class="tabs" aria-label="다녀온 후 항목">
         ${TABS.map((t) => html`<a class="tab" href="#/trip/${trip.id}/after?tab=${t.key}" ${t.key === tab ? html`aria-current="page"` : ''}>${t.label}</a>`)}

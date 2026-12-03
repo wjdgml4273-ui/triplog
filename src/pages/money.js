@@ -1,4 +1,5 @@
 // 6 여행 중: 경비 기록 — 현지 돈으로 적으면 원화로 바꿔 예산과 비교
+import { tripNav } from '../ui/trip-nav.js';
 import { html, fmtMD, toast, localToday } from '../ui/util.js';
 import { icon } from '../ui/icons.js';
 import { store, tripDest, catalog } from '../data/store.js';
@@ -32,8 +33,12 @@ export default async function money({ params, query }) {
 
   const body = html`
     <div class="page page-narrow">
-      <a class="crumb" href="#/trip/${trip.id}/now">${icon('back', 16, 2)}여행 중</a>
-      <h1 class="display-sm" style="margin-top:0">경비</h1>
+      ${tripNav(trip, 'money')}
+      <div class="row-between" style="align-items:center">
+        <h1 class="display-sm" style="margin:0">예산·경비</h1>
+        <a class="btn btn-small" href="#/trip/${trip.id}/plan?tab=budget">${icon('edit', 16)}${totalBudget ? '예산 고치기' : '예산 정하기'}</a>
+      </div>
+      <p class="hint">${totalBudget ? '여행 중에 쓴 돈을 적으면 예산과 비교해 남은 돈을 알려 줘요.' : '예약한 항공·숙소 금액이 예산에 자동으로 들어가요. [예산 정하기]에서 식비·교통비도 넣어 보세요.'}</p>
 
       <section class="card">
         <div class="budget-total">

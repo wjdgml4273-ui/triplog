@@ -1,4 +1,5 @@
 // 인쇄용 여행 안내서: 고른 항목만 A4에 모아 인쇄하거나 PDF로 저장 (들고 다니면서 보기)
+import { tripNav } from '../ui/trip-nav.js';
 import { html, fmtShort, addDays, tripRange } from '../ui/util.js';
 
 const won = (n) => Number(n).toLocaleString('ko-KR');
@@ -137,7 +138,7 @@ export default async function print({ params, query }) {
   const body = html`
     <div class="page page-narrow print-page">
       <div class="no-print">
-        <a class="crumb" href="#/trip/${trip.id}">${icon('back', 16, 2)}${trip.title}</a>
+        ${tripNav(trip, 'home')}
         <h1 class="display-sm" style="margin-top:0">인쇄·PDF로 들고 다니기</h1>
         <section class="card">
           <p class="small muted" style="margin-top:0">넣을 항목을 고르고 [인쇄]를 누르세요. 휴대폰은 인쇄 화면에서 'PDF로 저장'이나 공유를 고르면 파일로 갖고 다닐 수 있어요.</p>

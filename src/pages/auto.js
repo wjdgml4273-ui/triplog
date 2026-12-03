@@ -1,6 +1,7 @@
 // 가고 싶은 곳 (찜 목록) → 일정 자동으로 짜기
 //   분류: 명소 · 맛집 · 카페 · 야경 · 아이와 함께 · 쇼핑 · 숨은 명소
 //   찜한 곳은 여행에 저장된다 (places 테이블). 맛집은 식사 시간에, 야경은 저녁 뒤에 들어간다.
+import { tripNav } from '../ui/trip-nav.js';
 import { html, toast, esc } from '../ui/util.js';
 import { icon } from '../ui/icons.js';
 import { store, tripDest, replaceAllDays } from '../data/store.js';
@@ -52,7 +53,7 @@ export default async function auto({ params, query }) {
 
   const body = html`
     <div class="page page-wide-cards">
-      <a class="crumb" href="#/trip/${trip.id}">${icon('back', 16, 2)}${trip.title}</a>
+      ${tripNav(trip, 'home')}
       <h1 class="display-sm" style="margin-top:0">가고 싶은 곳</h1>
       <p class="lead">마음에 드는 곳에 ♥를 누르세요. 가까운 곳끼리 날짜를 나누고, 찜한 맛집은 식사 시간에, 야경은 저녁 뒤에 넣어 ${trip.nights ?? 3}박 ${days}일 일정을 짜 드려요.</p>
       ${keyOk ? html`

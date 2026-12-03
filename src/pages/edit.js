@@ -1,5 +1,6 @@
 // 4 일정 편집: 하루씩 장소를 찾아 넣고, 고치고, 지우고, 이동 시간을 구글로 계산한다.
 // 원칙: 입력은 [추가]·[저장]을 눌러야 저장. 장소는 시간 순으로 자동 정렬, 이동 구간은 자동 생성.
+import { tripNav } from '../ui/trip-nav.js';
 import { html, fmtShort, addDays, toast } from '../ui/util.js';
 import { icon } from '../ui/icons.js';
 import { store, tripDest, saveDay } from '../data/store.js';
@@ -71,7 +72,7 @@ export default async function edit({ params, query }) {
 
   const body = html`
     <div class="page page-wide-cards">
-      <a class="crumb" href="#/trip/${trip.id}?day=${day}">${icon('back', 16, 2)}${trip.title}</a>
+      ${tripNav(trip, 'home')}
       <div class="row-between"><h1 class="display-sm" style="margin-top:0">일정 편집</h1>
         <a class="btn btn-small" href="#/trip/${trip.id}/import">${icon('download', 18)}일정 붙여넣기</a></div>
       <nav class="day-tabs" aria-label="일차 선택">
