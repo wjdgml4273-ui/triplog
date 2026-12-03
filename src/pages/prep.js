@@ -199,7 +199,7 @@ export default async function prep({ params, query }) {
         e.preventDefault();
         const f = Object.fromEntries(new FormData(e.target));
         const cur = (await store.getTrip(trip.id))?.emergency || {};
-        await store.updateTrip(trip.id, { emergency: { ...f, _auto: cur._auto || [] } });
+        await store.updateTrip(trip.id, { emergency: { ...Object.fromEntries(Object.entries(cur).filter(([k]) => k.startsWith('_'))), ...f } });
         toast('비상 정보를 저장했어요');
       });
       const entry = root.querySelector('#entry');
