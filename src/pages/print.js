@@ -50,26 +50,31 @@ export default async function print({ params, query }) {
   // 사진·설명을 붙일 장소 (숙소·공항 이동은 빼고)
   const detStops = [];
   const wantDet = on.plan && on.photo;
-  const planPart = html`
-    <section class="pr-sec pr-plan">
-      <h2>일정표</h2>
-      ${items.length ? (() => { let shown = 0; return [...Array(dayCount)].map((_, i) => {
-        const d = i + 1;
-        const list = items.filter((x) => x.day === d).map(normalize);
-        if (!list.length) return '';
-        return html`
-          <div class="pr-day ${on.pageDay && shown++ > 0 ? 'pr-break' : ''}">
-            <h3>${d}일차 <span>${dateOf(d)}</span></h3>
-            <table class="pr-table">
-              ${list.map((it) => it.kind === 'leg'
-                ? html`<tr class="pr-leg"><td></td><td>↓ ${legText(it)}</td></tr>`
-                : html`<tr><td class="pr-time">${it.time || ''}</td><td><b data-tr="name">${it.name}</b>${it.tag ? html` <span class="pr-tag">${it.tag}</span>` : ''}${it.note ? html`<div class="pr-note">${it.note}</div>` : ''}${
-                  wantDet && !['숙소', '이동'].includes(it.tag) && !/공항|airport/i.test(it.name || '')
-                    ? html`<div class="pr-det" data-det="${detStops.push({ ...it, date: trip.start_date ? addDays(trip.start_date, d - 1) : null }) - 1}"><span class="pr-muted">사진·설명 불러오는 중…</span></div>` : ''}</td></tr>`)}
-            </table>
-          </div>`;
-      }); })() : html`<p class="pr-muted">아직 짠 일정이 없어요.</p>`}
-    </section>`;
+  // 일정: 하루가 한 덩어리(행). 일차마다 새 장이면 둘째 날부터 앞에서 끊는다
+  const WD = ['일', '월', '화', '수', '목', '금', '토'];
+  const wdOf = (d) => { if (!trip.start_date) return ''; const [y, m, dd] = addDays(trip.start_date, d - 1).split('-').map(Number); return WD[new Date(y, m - 1, dd).getDay()]; };
+  const dayRows = [];
+  for (let d = 1; d <= dayCount && items.length; d++) {
+    const list = items.filter((x) => x.day === d).map(normalize);
+    if (!list.length) continue;
+    const places = list.filter((x) => x.kind === 'stop' && !['숙소', '이동'].includes(x.tag)).length;
+    dayRows.push({ brk: on.pageDay && dayRows.length > 0, html: html`
+      <div class="pr-day">
+        <div class="pr-dayhead">
+          <span class="pr-daynum">DAY ${d}</span>
+          <span class="pr-daydate">${dateOf(d)}${wdOf(d) ? ` (${wdOf(d)})` : ''}</span>
+          <span class="pr-daycount">${places ? `${places}곳` : ''}</span>
+        </div>
+        <table class="pr-table pr-tl">
+          ${list.map((it) => it.kind === 'leg'
+            ? html`<tr class="pr-leg"><td></td><td>${legText(it)}</td></tr>`
+            : html`<tr class="pr-stop"><td class="pr-time">${it.time || ''}</td><td><b data-tr="name">${it.name}</b>${it.tag ? html` <span class="pr-tag t-${it.tag}">${it.tag}</span>` : ''}${it.note ? html`<div class="pr-note">${it.note}</div>` : ''}${
+              wantDet && !['숙소', '이동'].includes(it.tag) && !/공항|airport/i.test(it.name || '')
+                ? html`<div class="pr-det" data-det="${detStops.push({ ...it, date: trip.start_date ? addDays(trip.start_date, d - 1) : null }) - 1}"><span class="pr-muted">사진 불러오는 중…</span></div>` : ''}</td></tr>`)}
+        </table>
+      </div>` });
+  }
+  const planPart = dayRows.length ? null : html`<section class="pr-sec"><p class="pr-muted">아직 짠 일정이 없어요.</p></section>`;
 
   const bookPart = html`
     <section class="pr-sec">
@@ -127,7 +132,7 @@ export default async function print({ params, query }) {
       <table class="pr-table pr-list">${(PHRASES[lang] || PHRASES.en).slice(0, 18).map(([ko, local, say]) => html`<tr><td>${ko}</td><td><b>${local}</b>${say ? html`<div class="pr-muted">${say}</div>` : ''}</td></tr>`)}</table>
     </section>`;
 
-  const parts = { plan: planPart, book: bookPart, stay: stayPart, sos: sosPart, pack: packPart, talk: talkPart };
+  const parts = { book: bookPart, stay: stayPart, sos: sosPart, pack: packPart, talk: talkPart };
 
   const body = html`
     <div class="page page-narrow print-page">
@@ -141,13 +146,27 @@ export default async function print({ params, query }) {
         </section>
         <p class="hint">아래가 인쇄될 모습이에요.</p>
       </div>
-      <article class="pr-doc ${on.pageDay ? 'by-day' : ''}">
-        <header class="pr-head">
-          <h1>${trip.title}</h1>
-          <div>${dest?.name || ''} · ${tripRange(trip)}${trip.people ? ` · ${trip.people}명` : ''}</div>
-        </header>
-        ${PARTS.filter((p) => on[p.key] && parts[p.key]).map((p) => parts[p.key])}
-        <footer class="pr-foot">Trip Log · ${new Date().toLocaleDateString('ko-KR')} 기준</footer>
+      <article class="pr-doc">
+        <table class="pr-frame">
+          <thead><tr><td><div class="pr-run"><span>${trip.title}</span><span class="pr-brand">TRIP LOG</span></div></td></tr></thead>
+          <tfoot><tr><td><div class="pr-runf">즐거운 여행 되세요 · Trip Log</div></td></tr></tfoot>
+          <tbody>
+            <tr><td>
+              <header class="pr-cover">
+                <div class="pr-kicker">TRAVEL PLAN · ${dest?.name_en || dest?.name || ''}</div>
+                <h1>${trip.title}</h1>
+                <div class="pr-chips">
+                  <span>${dest?.name || ''}</span>
+                  <span>${tripRange(trip)}</span>
+                  ${trip.people ? html`<span>${trip.people}명</span>` : ''}
+                  ${f ? html`<span>✈ ${f.out_flight_no || ''} ${f.out_depart_time || ''} 출발</span>` : ''}
+                </div>
+              </header>
+            </td></tr>
+            ${on.plan ? (planPart ? html`<tr><td>${planPart}</td></tr>` : dayRows.map((r) => html`<tr class="${r.brk ? 'pr-break' : ''}"><td>${r.html}</td></tr>`)) : ''}
+            ${PARTS.filter((p) => p.key !== 'plan' && on[p.key] && parts[p.key]).map((p, i) => html`<tr class="${i === 0 && on.plan && on.pageDay ? 'pr-break' : ''}"><td>${parts[p.key]}</td></tr>`)}
+          </tbody>
+        </table>
       </article>
     </div>`;
 

@@ -985,4 +985,50 @@ input.input::-webkit-datetime-edit { padding: 0; }
   .pr-meta { font-size: 9pt; }
 }
 
-@media print { .pr-doc.by-day .pr-plan + .pr-sec { break-before: page; } }
+
+/* ===== 인쇄 디자인 v2: 업체 안내서처럼 ===== */
+.pr-doc { --pr-ink: #0f2a3a; --pr-sea: #1a6b84; --pr-sand: #f3ede2; --pr-line: #e3e8ec; padding: 0; overflow: hidden; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.pr-frame { width: 100%; border-collapse: collapse; }
+.pr-frame > thead td, .pr-frame > tfoot td, .pr-frame > tbody > tr > td { padding: 0 22px; }
+.pr-run { display: flex; justify-content: space-between; align-items: center; padding: 14px 0 8px; border-bottom: 1px solid var(--pr-line); font-size: 11px; color: #7a8a96; }
+.pr-brand { letter-spacing: .25em; font-weight: 700; color: var(--pr-sea); }
+.pr-runf { padding: 10px 0 14px; text-align: center; font-size: 10.5px; color: #9aa7b1; letter-spacing: .04em; }
+.pr-cover { margin: 14px -22px 6px; padding: 26px 22px 22px; background: linear-gradient(135deg, #0f2a3a 0%, #1a6b84 100%); color: #fff; }
+.pr-kicker { font-size: 11px; letter-spacing: .22em; opacity: .75; text-transform: uppercase; }
+.pr-cover h1 { margin: 6px 0 12px; font-size: 26px; line-height: 1.25; color: #fff; }
+.pr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pr-chips span { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.28); border-radius: 999px; padding: 3px 10px; font-size: 12px; }
+.pr-day { margin-top: 16px; }
+.pr-dayhead { display: flex; align-items: baseline; gap: 10px; padding-bottom: 8px; border-bottom: 2px solid var(--pr-ink); margin-bottom: 6px; break-after: avoid; }
+.pr-daynum { background: var(--pr-ink); color: #fff; font-weight: 800; letter-spacing: .08em; font-size: 13px; padding: 4px 10px; border-radius: 6px; align-self: center; }
+.pr-daydate { font-size: 18px; font-weight: 700; color: var(--pr-ink); }
+.pr-daycount { margin-left: auto; font-size: 12px; color: #7a8a96; }
+.pr-tl td { border-bottom: none; }
+.pr-tl .pr-stop td { padding-top: 10px; }
+.pr-tl .pr-stop + .pr-stop td, .pr-tl .pr-stop:not(:first-child) td { border-top: 1px dashed var(--pr-line); }
+.pr-tl .pr-leg + .pr-stop td { border-top: none; }
+.pr-time { width: 54px; color: var(--pr-sea); font-weight: 800; font-size: 14px; }
+.pr-tl b { font-size: 15px; color: var(--pr-ink); }
+.pr-leg td { color: #8a98a3; font-size: 11.5px; padding: 2px 6px; }
+.pr-leg td:last-child::before { content: '↓  '; color: var(--pr-sea); }
+.pr-tag { border: none; background: var(--pr-sand); color: #6b5a3e; font-weight: 600; border-radius: 4px; padding: 1px 6px; }
+.pr-tag.t-식사 { background: #fde9d9; color: #9a4a12; }
+.pr-tag.t-관광 { background: #e1f0f4; color: #1a6b84; }
+.pr-tag.t-숙소 { background: #ece7f6; color: #5a4790; }
+.pr-photos img { border-radius: 8px; }
+.pr-sec h2 { font-size: 16px; color: var(--pr-ink); border-bottom: 2px solid var(--pr-ink); padding-bottom: 6px; margin-top: 18px; }
+.pr-card { border: none; background: var(--pr-sand); border-left: 6px solid var(--pr-sea); border-radius: 8px; }
+.pr-box { border: none; background: #f4f7f9; border-radius: 8px; }
+.pr-head, .pr-foot { display: none; }
+@media print {
+  @page { size: A4; margin: 0; } /* 브라우저가 붙이는 날짜·주소 머리글을 없앤다 */
+  .pr-frame > thead td, .pr-frame > tfoot td, .pr-frame > tbody > tr > td { padding: 0 14mm; }
+  .pr-run { padding: 8mm 0 3mm; }
+  .pr-runf { padding: 3mm 0 7mm; }
+  .pr-cover { margin: 4mm -14mm 2mm; padding: 9mm 14mm 7mm; }
+  .pr-frame tr.pr-break { break-before: page; }
+  .pr-frame > tbody > tr { break-inside: auto; }
+  .pr-doc { font-size: 10pt; }
+  .pr-tl b { font-size: 11pt; }
+  .pr-daydate { font-size: 14pt; }
+}
