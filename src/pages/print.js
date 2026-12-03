@@ -12,7 +12,7 @@ import { hoursText } from '../data/places.js';
 
 const PARTS = [
   { key: 'plan', label: '일정표', on: true },
-  { key: 'photo', label: '　└ 장소마다 사진·설명 넣기 (대표 사진·작은 사진·개요·평점·영업시간)', on: true },
+  { key: 'photo', label: '　└ 장소마다 사진 넣기 (사진 3장·평점·영업시간)', on: true },
   { key: 'pageDay', label: '　└ 일차마다 새 페이지 (하루 끝나면 그 장만 버리기)', on: true },
   { key: 'book', label: '예약 정보 (항공·숙소·예약번호)', on: true },
   { key: 'stay', label: '숙소 주소 카드 (택시 기사에게 보여 주기)', on: true },
@@ -53,12 +53,12 @@ export default async function print({ params, query }) {
   const planPart = html`
     <section class="pr-sec pr-plan">
       <h2>일정표</h2>
-      ${items.length ? [...Array(dayCount)].map((_, i) => {
+      ${items.length ? (() => { let shown = 0; return [...Array(dayCount)].map((_, i) => {
         const d = i + 1;
         const list = items.filter((x) => x.day === d).map(normalize);
         if (!list.length) return '';
         return html`
-          <div class="pr-day ${on.pageDay && d > 1 ? 'pr-break' : ''}">
+          <div class="pr-day ${on.pageDay && shown++ > 0 ? 'pr-break' : ''}">
             <h3>${d}일차 <span>${dateOf(d)}</span></h3>
             <table class="pr-table">
               ${list.map((it) => it.kind === 'leg'
@@ -68,7 +68,7 @@ export default async function print({ params, query }) {
                     ? html`<div class="pr-det" data-det="${detStops.push({ ...it, date: trip.start_date ? addDays(trip.start_date, d - 1) : null }) - 1}"><span class="pr-muted">사진·설명 불러오는 중…</span></div>` : ''}</td></tr>`)}
             </table>
           </div>`;
-      }) : html`<p class="pr-muted">아직 짠 일정이 없어요.</p>`}
+      }); })() : html`<p class="pr-muted">아직 짠 일정이 없어요.</p>`}
     </section>`;
 
   const bookPart = html`
@@ -179,17 +179,14 @@ async function fillDetails(root, stops, btn) {
   const one = async (i) => {
     const st = stops[i];
     const el = root.querySelector(`[data-det="${i}"]`);
-    const d = await stopDetails(st).catch(() => null);
+    const d = await stopDetails(st, { wiki: false }).catch(() => null);
     if (el && el.isConnected) {
       const hrs = d?.hours ? hoursText({ hours: d.hours }, st.date) : '';
       const info = [d?.type, d?.rating ? `★ ${d.rating} (${Number(d.reviews || 0).toLocaleString('ko-KR')})` : '', hrs && `영업 ${hrs}`].filter(Boolean).join(' · ');
-      el.innerHTML = !d || (!d.photo && !d.summary && !info) ? '' : String(html`
-        ${d.photo ? html`<div class="pr-photos"><img class="pr-main" src="${d.photo}" alt="">${d.photos.length ? html`<div class="pr-subs">${d.photos.slice(0, 2).map((u) => html`<img src="${u}" alt="">`)}</div>` : ''}</div>` : ''}
-        <div class="pr-info">
-          ${info ? html`<div class="pr-meta">${info}</div>` : ''}
-          ${d.summary ? html`<p class="pr-sum" ${d.summaryLang === 'ko' ? '' : html`data-tr`}>${d.summary}</p>` : ''}
-          ${d.address ? html`<div class="pr-muted">${d.address}</div>` : ''}
-        </div>`);
+      const pics = d?.photo ? [d.photo, ...d.photos.slice(0, 2)] : [];
+      el.innerHTML = !pics.length && !info ? '' : String(html`
+        ${pics.length ? html`<div class="pr-photos n${pics.length}">${pics.map((u) => html`<img src="${u}" alt="">`)}</div>` : ''}
+        ${info || d.address ? html`<div class="pr-meta">${info}${d.address ? html`<span class="pr-muted">${d.address}</span>` : ''}</div>` : ''}`);
     }
     done++; show();
   };

@@ -926,7 +926,8 @@ input.input::-webkit-datetime-edit { padding: 0; }
 .pr-head h1 { margin: 0; font-size: 22px; }
 .pr-sec { margin-top: 18px; }
 .pr-sec h2 { font-size: 17px; margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1px solid #ccc; }
-.pr-day { margin-bottom: 12px; break-inside: avoid; }
+.pr-day { margin-bottom: 12px; }
+.pr-day h3 { break-after: avoid; }
 .pr-day h3 { font-size: 15px; margin: 8px 0 4px; }
 .pr-day h3 span { font-weight: 500; color: #555; margin-left: 6px; }
 .pr-table { width: 100%; border-collapse: collapse; }
@@ -968,23 +969,20 @@ input.input::-webkit-datetime-edit { padding: 0; }
   .imp-row { grid-template-columns: 24px 1fr 1fr; }
   .imp-main { grid-column: 1 / -1; }
 }
-/* 인쇄: 장소별 사진·설명 */
-.pr-det { display: grid; grid-template-columns: 200px 1fr; gap: 10px; margin: 6px 0 10px; break-inside: avoid; }
+/* 인쇄: 장소별 사진 — 큰 사진 1 + 작은 사진 2를 한 줄로, 아래에 정보 한 줄 */
+.pr-det { margin: 6px 0 10px; break-inside: avoid; }
 .pr-det:empty { display: none; }
-.pr-photos { display: grid; gap: 4px; }
-.pr-main { width: 200px; height: 130px; object-fit: cover; border-radius: 6px; display: block; }
-.pr-subs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-.pr-subs img { width: 100%; height: 62px; object-fit: cover; border-radius: 4px; display: block; }
-.pr-info { min-width: 0; font-size: 12.5px; }
-.pr-meta { font-weight: 600; color: #333; margin-bottom: 4px; }
-.pr-sum { margin: 0 0 4px; color: #222; line-height: 1.5; }
+.pr-photos { display: grid; grid-template-columns: 2fr 1fr 1fr; grid-template-rows: 100%; gap: 4px; height: 120px; overflow: hidden; }
+.pr-photos.n1 { grid-template-columns: 1fr; max-width: 60%; }
+.pr-photos.n2 { grid-template-columns: 2fr 1fr; }
+.pr-photos img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; display: block; min-width: 0; min-height: 0; }
+.pr-meta { font-size: 12px; color: #333; margin-top: 4px; }
+.pr-meta .pr-muted { margin-left: 6px; }
 .pr-table tr { break-inside: avoid; }
-@media (max-width: 520px) { .pr-det { grid-template-columns: 1fr; } .pr-main { width: 100%; height: 160px; } }
 @media print {
   .pr-break { break-before: page; }
-  .pr-det { grid-template-columns: 52mm 1fr; }
-  .pr-main { width: 52mm; height: 34mm; }
-  .pr-subs img { height: 16mm; }
-  .pr-info { font-size: 9.5pt; }
+  .pr-photos { height: 38mm; }
+  .pr-meta { font-size: 9pt; }
 }
+
 @media print { .pr-doc.by-day .pr-plan + .pr-sec { break-before: page; } }

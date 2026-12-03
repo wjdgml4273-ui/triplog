@@ -3,7 +3,7 @@
 //   개요: 위키백과 요약 (무료) → 외국어면 앱 번역으로 한국어
 import { textSearch } from './places.js';
 
-const KEY = 'triplog:det:v1';
+const KEY = 'triplog:det:v2'; // v2: 개요(위키백과)는 빼고 사진·평점만
 let mem = null;
 const load = () => { if (!mem) { try { mem = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { mem = {}; } } return mem; };
 const save = () => { try { const e = Object.entries(mem); localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(e.slice(-300)))); } catch { /* 가득 참 */ } };
@@ -32,7 +32,7 @@ async function wikiSummary(name, at) {
   return null;
 }
 
-export async function stopDetails(stop, { wiki = true } = {}) {
+export async function stopDetails(stop, { wiki = false } = {}) {
   const at = stop.lat != null ? { lat: stop.lat, lng: stop.lng } : null;
   const k = `${stop.name}|${at ? `${at.lat.toFixed(3)},${at.lng.toFixed(3)}` : ''}`;
   const c = load();
