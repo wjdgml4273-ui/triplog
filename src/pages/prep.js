@@ -21,7 +21,11 @@ export default async function prep({ params, query }) {
   const dest = await tripDest(trip);
   const tab = TABS.some((t) => t.key === query.get('tab')) ? query.get('tab') : 'todo';
   let tasks = await store.list('tasks', trip.id);
-  const pickedStay = (await store.list('stays', trip.id).catch(() => [])).find((x) => x.picked);
+  // 숙소는 정한 숙소에서 그때그때 (밤마다 다른 숙소면 날짜별로) — 저장해 둔 글이 아니라
+  const allStays = await store.list('stays', trip.id).catch(() => []);
+  const { stayPlan, stayNights } = await import('../data/stays.js');
+  const nightsN = Math.max(1, trip.nights ?? 1);
+  const stayRows = stayPlan(allStays, nightsN).picked.map((x) => ({ s: x, r: stayNights(x, nightsN) }));
 
   // 처음 열면 기본 목록을 넣어 준다 (이미 있는 항목 이름은 건너뜀)
   if (!trip.prep_seeded) {
@@ -126,6 +130,8 @@ export default async function prep({ params, query }) {
   };
 
   const em = trip.emergency || {};
+  // 예전에 첫 숙소 이름이 자동으로 저장된 경우(예: 노보텔 …)는 지운다 — 이제 위 목록이 자동
+  const staysText = (t) => (t && allStays.some((x) => x.name && String(t).startsWith(x.name)) ? '' : t || '');
   const nums = EMERGENCY_NUMBERS[dest.country] || null;
   const infoTab = () => html`
     <section class="card">
@@ -143,8 +149,13 @@ export default async function prep({ params, query }) {
         ${nums ? nums.map(([l, n]) => html`<div><dt>현지 ${l}</dt><dd><a href="tel:${n}">${n}</a></dd></div>`) : html`<div><dt>현지 긴급번호</dt><dd><a href="https://www.0404.go.kr/dev/country.mofa" target="_blank" rel="noopener">외교부에서 확인</a></dd></div>`}
       </dl>
       <form id="em-form" class="grid-form grid-form-wide">
-        <label class="field span-all"><span class="field-label">숙소 이름·주소 (현지어로 적어 두면 택시 기사에게 보여 주기 좋아요)</span><input class="input input-sm" name="stay" value="${em.stay || (pickedStay ? [pickedStay.name, pickedStay.location].filter(Boolean).join(' · ') : '')}"></label>
-        <label class="field"><span class="field-label">숙소 전화</span><input class="input input-sm" name="stayTel" value="${em.stayTel || ''}" inputmode="tel"></label>
+        <div class="span-all em-stays">
+          <span class="field-label">숙소 (정한 숙소가 바뀌면 여기도 자동으로 바뀌어요)</span>
+          ${stayRows.length ? html`<ul>${stayRows.map(({ s: x, r }) => html`<li><span class="muted small">${trip.start_date ? `${fmtMD(addDays(trip.start_date, r.from - 1))} ~ ${fmtMD(addDays(trip.start_date, r.to))}` : `${r.from}~${r.to}박째`}</span> <b data-tr="name">${x.name}</b>${x.location ? html`<div class="small muted">${x.location}</div>` : ''}</li>`)}</ul>`
+            : html`<p class="small muted" style="margin:4px 0 0">아직 정한 숙소가 없어요. [항공·숙소 > 숙소]에서 정하면 여기 나와요.</p>`}
+        </div>
+        <label class="field span-all"><span class="field-label">숙소 메모 (전화번호·현지어 주소 등, 선택)</span><input class="input input-sm" name="stay" value="${staysText(em.stay)}" placeholder="예: 빈홀리데이즈 +84 297 …"></label>
+        <input type="hidden" name="stayTel" value="${em.stayTel || ''}">
         <label class="field"><span class="field-label">보험사 긴급 번호</span><input class="input input-sm" name="ins" value="${em.ins || ''}" inputmode="tel"></label>
         <label class="field span-all"><span class="field-label">메모 (혈액형·복용 약·알레르기 등 가족 비상 메모)</span><input class="input input-sm" name="memo" value="${em.memo || ''}"></label>
         <div class="span-all"><button class="btn btn-primary btn-small" type="submit">저장</button></div>

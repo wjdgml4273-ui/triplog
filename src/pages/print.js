@@ -115,7 +115,8 @@ export default async function print({ params, query }) {
       <table class="pr-table pr-kv">
         <tr><th>${CONSULAR_CALL[0]}</th><td>${CONSULAR_CALL[1]}</td></tr>
         ${(nums || []).map(([l, n]) => html`<tr><th>현지 ${l}</th><td>${n}</td></tr>`)}
-        ${em.stay ? html`<tr><th>숙소</th><td>${em.stay}${em.stayTel ? ` · ${em.stayTel}` : ''}</td></tr>` : ''}
+        ${picked.map((x) => html`<tr><th>숙소${x.night_from && trip.start_date ? ` ${fmtShort(addDays(trip.start_date, x.night_from - 1))}~` : ''}</th><td><span data-tr="name">${x.name}</span>${x.location ? ` · ${x.location}` : ''}</td></tr>`)}
+        ${em.stay && !stays.some((x) => x.name && em.stay.startsWith(x.name)) ? html`<tr><th>숙소 메모</th><td>${em.stay}${em.stayTel ? ` · ${em.stayTel}` : ''}</td></tr>` : ''}
         ${em.ins ? html`<tr><th>보험사 긴급</th><td>${em.ins}</td></tr>` : ''}
         ${em.memo ? html`<tr><th>메모</th><td>${em.memo}</td></tr>` : ''}
       </table>
