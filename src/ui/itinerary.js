@@ -30,7 +30,7 @@ export function legText(l) {
   // 어림값은 "약", 구글 경로로 계산한 값은 숫자만
   const approx = l.estimated === false && l.mode !== 'sea' ? '' : '약 '; // 바다 구간은 도로 경로가 없어 늘 어림값
   if (l.minutes) parts.push(`${approx}${l.minutes}분`);
-  if (l.km) parts.push(`${l.km}km`);
+  if (l.km) parts.push(`${Math.round(Number(l.km) * 10) / 10}km`);
   return parts.join(' · ');
 }
 
@@ -41,7 +41,8 @@ export function dayStops(items) {
 export function dayTotals(items) {
   const legs = items.map(normalize).filter((x) => x.kind === 'leg');
   const min = legs.reduce((s, l) => s + (l.minutes || 0), 0);
-  const km = legs.reduce((s, l) => s + (l.km || 0), 0);
+  // 소수 더하기 오차(81.5999…) 없이 소수 첫째 자리까지
+  const km = Math.round(legs.reduce((s, l) => s + (Number(l.km) || 0), 0) * 10) / 10;
   const h = Math.floor(min / 60);
   return { time: h ? `${h}시간${min % 60 ? ` ${min % 60}분` : ''}` : `${min}분`, km };
 }
