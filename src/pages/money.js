@@ -18,11 +18,18 @@ export default async function money({ params, query }) {
   const country = await catalog.getCountry(dest.country);
   const info = country ? await countryInfo(country).catch(() => ({})) : {};
   const local = currencyCode(info.currencies?.[0]) || trip.currency || null;
-  const [expenses, budgets, fx] = await Promise.all([
+  // 예약 금액을 예산에 먼저 맞춰 두고 (직접 고친 항목은 그대로)
+  await import('../data/budget-auto.js').then((m) => m.syncAutoBudget(trip.id)).catch(() => {});
+  const [expenses, budgets, fx, bookings] = await Promise.all([
     store.list('expenses', trip.id),
     store.list('budgets', trip.id),
     getRates().catch(() => null),
+    store.list('bookings', trip.id).catch(() => []),
   ]);
+  const liveB = bookings.filter((b) => b.status !== '취소' && b.price_krw > 0);
+  const paidB = liveB.filter((b) => b.status === '결제 완료');
+  const unpaidB = liveB.filter((b) => b.status !== '결제 완료');
+  const sumOf = (l) => l.reduce((s2, b) => s2 + b.price_krw, 0);
   const rates = fx?.rates;
   const curs = [...new Set([local, 'KRW', 'USD'].filter(Boolean))];
   const spent = (cat) => expenses.filter((e) => !cat || e.category === cat).reduce((s, e) => s + (e.amount_krw || 0), 0);
@@ -46,6 +53,11 @@ export default async function money({ params, query }) {
           <div><span class="muted small">예산 남음</span><b class="num ${totalBudget && total > totalBudget ? 'over' : ''}">${totalBudget ? won(totalBudget - total) : '—'}<small>${totalBudget ? '원' : ''}</small></b></div>
           <div><span class="muted small">1인당</span><b class="num">${won(Math.round(total / people))}<small>원</small></b></div>
         </div>
+        ${liveB.length ? html`
+          <p class="small book-money">
+            예약 ${liveB.length}건 ${won(sumOf(liveB))}원은 예산에 자동으로 들어가 있어요.${paidB.length ? html` 그중 결제 완료 <b>${won(sumOf(paidB))}원</b>은 쓴 돈에도 들어가요.` : ''}
+            ${unpaidB.length ? html`<br>아직 안 낸 예약 ${unpaidB.length}건 <b>${won(sumOf(unpaidB))}원</b> (${unpaidB.map((b) => b.title).slice(0, 3).join(', ')}${unpaidB.length > 3 ? ' 등' : ''}). 결제했으면 <a href="#/trip/${trip.id}/plan?tab=book">예약 모음</a>에서 '결제 완료'로 바꾸세요.` : ''}
+          </p>` : ''}
         ${totalBudget ? html`
           <ul class="spend-list">
             ${BUDGET_CATS.filter((c) => budget(c) || spent(c)).map((c) => {

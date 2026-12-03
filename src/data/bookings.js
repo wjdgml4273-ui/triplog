@@ -56,6 +56,7 @@ export async function saveBooking(tripId, fields, id = null) {
   b = await syncExpense(b);
   const live = (await listBookings(tripId)).filter((x) => x.kind === b.kind && x.status !== '취소');
   await checkTask(tripId, b.kind, live.length > 0);
+  await import('./budget-auto.js').then((m) => m.syncAutoBudget(tripId)).catch(() => {}); // 예산도 같이
   return b;
 }
 
@@ -64,6 +65,7 @@ export async function removeBooking(tripId, b) {
   await store.remove('bookings', b.id);
   const live = (await listBookings(tripId)).filter((x) => x.kind === b.kind && x.status !== '취소');
   await checkTask(tripId, b.kind, live.length > 0);
+  await import('./budget-auto.js').then((m) => m.syncAutoBudget(tripId)).catch(() => {});
 }
 
 // 항공권 '예약 표시'·숙소 '예약 완료'와 예약 모음을 이어 준다 (ref = 'flight:<id>' / 'stay:<id>')

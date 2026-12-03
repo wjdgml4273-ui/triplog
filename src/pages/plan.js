@@ -65,7 +65,14 @@ export default async function plan({ params, query }) {
   // 여행지에서 너무 먼 공항이 들어가 있으면 (예: 발리 여행에 푸꾸옥 공항) 알려 주고 바꿀 목록을 펼친다
   const apFar = destAp && dest?.lat != null ? Math.round(haversineKm(dest, destAp)) : null;
   const apWrong = apFar != null && apFar > 300;
-  const ctx = { trip, dest, people, nights, flights, stays, budgets, query, origin, spots, bookings, destAp, apOptions, apWrong, apFar };
+  // 예산: 일정 메모에 적어 둔 비용(💰…)을 항목별로 모은다
+  let planCostBy = null;
+  if (tab === 'budget') {
+    const [items, fx, pc, fxm] = await Promise.all([store.getItinerary(trip.id), import('../data/fx.js').then((m) => m.getRates()).catch(() => null), import('../data/plan-costs.js'), import('../data/fx.js')]);
+    const LOCAL = { VN: 'VND', TH: 'THB', JP: 'JPY', PH: 'PHP', ID: 'IDR', TW: 'TWD', SG: 'SGD', MY: 'MYR', CN: 'CNY', HK: 'HKD', MO: 'MOP', US: 'USD', GU: 'USD', MP: 'USD', KR: 'KRW', LA: 'LAK', KH: 'USD' };
+    planCostBy = pc.planCosts(items, { people, defaultUnit: LOCAL[dest?.country] || null, rates: fx?.rates, toKrw: fxm.toKrw });
+  }
+  const ctx = { trip, dest, people, nights, flights, stays, budgets, query, origin, spots, bookings, destAp, apOptions, apWrong, apFar, planCostBy };
 
   const body = html`
     <div class="page page-wide-cards">
@@ -963,8 +970,8 @@ function budgetTab(ctx) {
   const { budgets, people, trip, nights } = ctx;
   const sug = suggestions(ctx);
   const basis = budgetBasis(ctx);
-  const notes = trip.emergency?._budget || {};
-  const days = (nights ?? 0) + 1;
+  const pcs = (c) => ctx.planCostBy?.[c] || [];
+  const pcSum = (c) => (pcs(c).length && pcs(c).every((x) => x.krw != null) ? pcs(c).reduce((s2, x) => s2 + x.krw, 0) : null);
   const amount = (cat) => budgets.find((b) => b.category === cat)?.amount_krw ?? null;
   const total = BUDGET_CATS.reduce((s, c) => s + (amount(c) || 0), 0);
   return html`
@@ -981,21 +988,16 @@ function budgetTab(ctx) {
             ${sug[c] && sug[c].v !== amount(c) ? html`<button type="button" class="link-btn small js-apply" data-v="${sug[c].v}">${won(sug[c].v)}원 넣기 <span class="muted">(${sug[c].why})</span></button>` : html`<span></span>`}
             <div class="budget-why">
               ${basis[c] ? html`<ul>${basis[c].map((t) => html`<li>${t}</li>`)}</ul>` : ''}
-              ${notes[c] ? html`<p class="bw-saved">📝 ${notes[c]}</p>` : ''}
-              <details class="bw-more"><summary class="link-btn small">${notes[c] ? '근거 고치기' : basis[c] ? '근거 더 적기' : '근거 적기·어림 계산'}</summary>
-              ${['식비', '교통', '쇼핑', '기타', '투어·입장료'].includes(c) ? html`
-                <div class="bw-calc">
-                  <span class="muted small">어림 계산:</span>
-                  <span class="small">1인 하루</span><input class="input input-xs js-perday" inputmode="numeric" placeholder="40,000">
-                  <span class="small">× ${people}명 × ${days}일</span>
-                  <button type="button" class="link-btn small js-calc">넣기</button>
-                </div>` : ''}
-              <input class="input input-xs bw-note js-note" placeholder="${basis[c] ? '더 적어 둘 근거 (선택)' : '근거 메모 (예: 하루 4만원 × 5일 × 2명)'}" value="${notes[c] || ''}">
-              </details>
+              ${pcs(c).length ? html`
+                <details class="bw-plan">
+                  <summary class="small">📅 일정에서 찾은 비용 <b>${pcs(c).length}건</b> · 합계 <b>${pcSum(c) != null ? `≈ ${won(pcSum(c))}원` : '환율 없음'}</b></summary>
+                  <ul>${pcs(c).map((x) => html`<li><span class="muted">${x.day}일차 ${x.time}</span> <span data-tr="name">${x.title}</span> — ${x.what} <span class="num">${x.raw}${x.unit && !/[동원]$/.test(x.raw) ? ` ${x.unit}` : ''}</span>${x.krw ? html` <span class="muted">≈ ${won(x.krw)}원</span>` : ''}</li>`)}</ul>
+                </details>
+                ${pcSum(c) && pcSum(c) !== amount(c) && !(sug[c] && sug[c].v !== amount(c)) ? html`<button type="button" class="link-btn small js-apply" data-v="${pcSum(c)}">일정 기준 ${won(pcSum(c))}원 넣기</button>` : ''}` : ''}
             </div>
           </li>`)}
       </ul>
-      <p class="hint">입력하면 바로 저장돼요. 항공·숙소·투어는 예약에서 계산한 근거가 자동으로 붙어요.</p>
+      <p class="hint">입력하면 바로 저장돼요. 근거는 예약(항공·숙소·투어)과 일정 메모의 💰 금액(예: 💰2인 약 35만 동)에서 자동으로 찾아요. 원화는 오늘 환율로 어림한 값이에요.</p>
     </section>`;
 }
 
@@ -1006,35 +1008,19 @@ function mountBudget(root, ctx, reload) {
     if (row) await store.patch('budgets', row.id, { amount_krw: value || 0 });
     else await store.insert('budgets', { trip_id: trip.id, category: cat, amount_krw: value || 0 });
   };
+  const ba = () => import('../data/budget-auto.js');
   root.querySelectorAll('.js-budget').forEach((el) => el.addEventListener('change', async () => {
-    await save(el.closest('li').dataset.cat, num(el.value));
+    const cat = el.closest('li').dataset.cat;
+    await save(cat, num(el.value));
+    await ba().then((m) => m.markBudgetEdited(trip.id, cat, num(el.value) || 0)).catch(() => {}); // 직접 고친 항목은 예약이 바뀌어도 그대로
     reload();
   }));
-  // 처음 열면 이미 아는 금액(예약한 항공·숙소)을 바로 채운다 — 0원에서 시작하지 않게
-  if (!budgets.length) {
-    const sug = suggestions(ctx);
-    const known = Object.entries(sug);
-    if (known.length) Promise.all(known.map(([cat, x]) => save(cat, x.v))).then(reload).catch(() => {});
-  }
-  // 어림 계산: 1인 하루 금액 × 인원 × 일수 → 금액 칸과 근거 메모에 같이
-  root.querySelectorAll('.js-calc').forEach((b) => b.addEventListener('click', async () => {
-    const li = b.closest('li[data-cat]');
-    const per = num(li.querySelector('.js-perday').value);
-    if (!per) return toast('1인 하루 금액을 넣어 주세요');
-    const days = (ctx.nights ?? 0) + 1;
-    const v = per * ctx.people * days;
-    await save(li.dataset.cat, v);
-    await saveNote(li.dataset.cat, `1인 하루 ${won(per)}원 × ${ctx.people}명 × ${days}일`);
-    reload();
-  }));
-  // 근거 메모: 여행 정보에 같이 저장 (어느 기기에서나 보이게)
-  const saveNote = async (cat, text) => {
-    const cur = (await store.getTrip(trip.id))?.emergency || {};
-    await store.updateTrip(trip.id, { emergency: { ...cur, _budget: { ...(cur._budget || {}), [cat]: text } } });
-  };
-  root.querySelectorAll('.js-note').forEach((el) => el.addEventListener('change', () => saveNote(el.closest('li[data-cat]').dataset.cat, el.value.trim()).catch((e) => toast(e.message))));
+  // 예약(항공·숙소·투어·렌터카·보험) 금액을 예산에 맞춘다 — 직접 고친 항목은 빼고
+  ba().then((m) => m.syncAutoBudget(trip.id)).then((changed) => { if (changed) reload(); }).catch(() => {});
   root.querySelectorAll('.js-apply').forEach((b) => b.addEventListener('click', async () => {
-    await save(b.closest('li').dataset.cat, Number(b.dataset.v));
+    const cat = b.closest('li').dataset.cat;
+    await save(cat, Number(b.dataset.v));
+    await ba().then((m) => m.markBudgetEdited(trip.id, cat, Number(b.dataset.v))).catch(() => {});
     reload();
   }));
 }

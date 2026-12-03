@@ -1103,3 +1103,4 @@ details.add-fold { margin-top: 10px; } details.add-fold > summary { cursor: poin
 .bw-more > summary { list-style: none; cursor: pointer; display: inline-block; }
 .bw-more > summary::-webkit-details-marker { display: none; }
 .bw-more[open] > summary { margin-bottom: 4px; }
+.book-money { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--sea-tint, #e6f1f5); line-height: 1.6; }
