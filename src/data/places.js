@@ -210,17 +210,19 @@ export async function findPlaces(q, dest, countryName = '') {
     () => textSearch(`${q} ${city}`.trim(), { near, radius: 50000, max: 8 }),
     () => textSearch(`${q} ${countryName}`.trim(), { max: 8 }),
   ];
+  const { haversineKm } = await import('./routes.js');
+  const kmOf = (p) => (near ? Math.round(haversineKm(near, p)) : null);
   const seen = new Set();
   let out = [];
   for (const run of tries) {
     const list = await run().catch(() => []);
-    for (const p of list) if (!seen.has(p.gid)) { seen.add(p.gid); out.push(p); }
-    if (out.length >= 3) break;
+    for (const p of list) if (!seen.has(p.gid)) { seen.add(p.gid); out.push({ ...p, km: kmOf(p) }); }
+    // 여행지 근처(300km 안) 결과가 3개 모일 때까지 더 찾는다 (노보텔 → 서울 노보텔만 나오는 일 막기)
+    if (out.filter((p) => p.km == null || p.km <= 300).length >= 3) break;
   }
-  const { haversineKm } = await import('./routes.js');
-  out = out.map((p) => ({ ...p, km: near ? Math.round(haversineKm(near, p)) : null }));
-  // 여행지에서 너무 먼 곳(300km 넘게)은 뒤로
-  return out.sort((a, b) => ((a.km ?? 0) > 300) - ((b.km ?? 0) > 300));
+  // 근처 결과가 하나라도 있으면 먼 곳은 아예 뺀다. 하나도 없으면(다른 나라 숙소 등) 그대로 보여 준다
+  const nearOnes = out.filter((p) => p.km == null || p.km <= 300);
+  return nearOnes.length ? nearOnes : out;
 }
 
 // 구글 지도 공유 링크 → 장소. 긴 링크는 바로 읽고, 짧은 링크(maps.app.goo.gl)는 서버에서 펼친다.
