@@ -1114,3 +1114,14 @@ details.add-fold { margin-top: 10px; } details.add-fold > summary { cursor: poin
 .unpaid li:first-child { border-top: none; }
 .unpaid .tr-orig { display: inline; margin-left: 4px; }
 .em-stays ul { list-style: none; margin: 4px 0 0; padding: 0; } .em-stays li { padding: 6px 0; border-top: 1px solid var(--line-2, #e3e8ec); } .em-stays li:first-child { border-top: none; } .em-stays .tr-orig { display: inline; margin-left: 6px; }
+/* 휴대폰 PDF 만들기: PC 인쇄(@media print)와 같은 모양을 화면 밖 복사본에 입힌다 (A4 폭 794px = 210mm) */
+.pr-doc.pdf-mode { width: 794px; max-width: none; box-shadow: none; border-radius: 0; padding: 0; font-size: 10pt; background: #fff; }
+.pdf-mode .pr-frame > thead td, .pdf-mode .pr-frame > tfoot td, .pdf-mode .pr-frame > tbody > tr > td { padding: 0 14mm; }
+.pdf-mode .pr-run { padding: 8mm 0 3mm; }
+.pdf-mode .pr-runf { padding: 3mm 0 7mm; }
+.pdf-mode .pr-cover { margin: 4mm -14mm 2mm; padding: 9mm 14mm 7mm; }
+.pdf-mode .pr-tl b { font-size: 11pt; }
+.pdf-mode .pr-daydate { font-size: 14pt; }
+.pdf-mode .pr-photos { height: 38mm; }
+.pdf-mode .pr-meta { font-size: 9pt; }
+.pdf-mode .pr-time, .pdf-mode .pr-time * { font-variant-numeric: normal; font-feature-settings: normal; letter-spacing: 0; }
