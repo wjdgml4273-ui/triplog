@@ -146,6 +146,17 @@ export default async function print({ params, query }) {
           <p class="small muted" style="margin-top:0">넣을 항목을 고르고 [인쇄]를 누르세요. 휴대폰은 인쇄 화면에서 'PDF로 저장'이나 공유를 고르면 파일로 갖고 다닐 수 있어요.</p>
           <div class="pr-pick">${PARTS.map((p) => html`<label class="check-line"><input type="checkbox" data-k="${p.key}" ${on[p.key] ? 'checked' : ''}> ${p.label}</label>`)}</div>
           <button type="button" class="btn btn-primary" id="do-print" style="margin-top:12px">${icon('download', 18)}인쇄 / PDF로 저장</button>
+          <div class="pr-ios" id="pr-ios" hidden>
+            <p style="margin:0 0 6px"><b>아이폰 홈 화면 앱에서는 인쇄가 막혀 있어요.</b> Safari에서 같은 화면을 열면 PDF로 저장할 수 있어요.</p>
+            <ol class="small" style="margin:0 0 10px;padding-left:18px">
+              <li>아래 [Safari에서 열기]를 누르거나, [주소 복사] 후 Safari 주소창에 붙여넣기 (처음 한 번은 로그인 필요)</li>
+              <li>Safari에서 [인쇄 / PDF로 저장] → 공유 버튼(□↑) → <b>파일에 저장</b></li>
+            </ol>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <a class="btn btn-sm" id="pr-open" href="#" target="_blank" rel="noopener">Safari에서 열기</a>
+              <button type="button" class="btn btn-sm" id="pr-copy">주소 복사</button>
+            </div>
+          </div>
         </section>
         <p class="hint">아래가 인쇄될 모습이에요.</p>
       </div>
@@ -183,9 +194,22 @@ export default async function print({ params, query }) {
         try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* 저장 못 해도 이번엔 반영 */ }
         go(`/trip/${trip.id}/print?${new URLSearchParams(Object.fromEntries(Object.entries(next).map(([k, v]) => [k, v ? '1' : '0'])))}`, { replace: true });
       }));
-      // 번역(장소 이름)이 붙을 시간을 잠깐 준 뒤 인쇄
+      // 휴대폰(특히 아이폰)은 누른 순간에 바로 print()를 불러야 인쇄 창이 뜬다 (setTimeout을 끼우면 막힘)
       const btn = root.querySelector('#do-print');
-      btn.addEventListener('click', () => setTimeout(() => window.print(), 300));
+      const ua = navigator.userAgent;
+      const isIOS = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+      const box = root.querySelector('#pr-ios');
+      const open = root.querySelector('#pr-open');
+      open.href = location.href;
+      root.querySelector('#pr-copy').addEventListener('click', async (e) => {
+        try { await navigator.clipboard.writeText(location.href); e.target.textContent = '복사했어요'; }
+        catch { prompt('이 주소를 복사하세요', location.href); }
+      });
+      btn.addEventListener('click', () => {
+        if (isIOS && standalone) { box.hidden = false; box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+        try { window.print(); } catch { box.hidden = false; }
+      });
       if (detStops.length) fillDetails(root, detStops, btn);
     },
   };
