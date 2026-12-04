@@ -211,7 +211,8 @@ export default async function print({ params, query }) {
           const { makePdf } = await import('../data/make-pdf.js');
           ready = await makePdf(root.querySelector('.pr-doc'), { onProgress: (d, n) => { pdfBtn.textContent = `PDF 만드는 중 ${Math.round((d / n) * 100)}%`; } });
           pdfBtn.innerHTML = `${icon('download', 18)}다 됐어요 · 저장·공유하기`;
-          msg.textContent = `PDF ${(ready.size / 1048576).toFixed(1)}MB. 아이폰은 [저장·공유] → '파일에 저장'을 고르면 돼요.`;
+          msg.textContent = `PDF ${(ready.size / 1048576).toFixed(1)}MB. 아이폰은 [저장·공유] → '파일에 저장'을 고르면 돼요.`
+            + (ready.photoFail ? ` (사진 ${ready.photoTotal}장 중 ${ready.photoFail}장은 못 넣었어요)` : '');
         } catch (e) {
           pdfBtn.innerHTML = pdfLabel;
           msg.textContent = 'PDF를 만들지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';

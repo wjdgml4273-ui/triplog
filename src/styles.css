@@ -1125,3 +1125,10 @@ details.add-fold { margin-top: 10px; } details.add-fold > summary { cursor: poin
 .pdf-mode .pr-photos { height: 38mm; }
 .pdf-mode .pr-meta { font-size: 9pt; }
 .pdf-mode .pr-time, .pdf-mode .pr-time * { font-variant-numeric: normal; font-feature-settings: normal; letter-spacing: 0; }
+/* PDF: 아이폰에서 글자 줄이 처지거나 아래가 잘리지 않게 줄 높이를 고정하고, 잘라내기를 끈다 */
+.pdf-mode, .pdf-mode * { line-height: 1.5; }
+.pdf-mode .pr-cover h1 { line-height: 1.3; }
+.pdf-mode .tr-orig { overflow: visible; white-space: normal; text-overflow: clip; }
+.pdf-mode .pr-tag, .pdf-mode .pr-chips span, .pdf-mode .pr-daynum { display: inline-block; line-height: 1.6; vertical-align: middle; }
+.pdf-mode td, .pdf-mode p, .pdf-mode li { overflow-wrap: anywhere; }
+.pdf-mode .pr-time { white-space: nowrap; overflow-wrap: normal; }

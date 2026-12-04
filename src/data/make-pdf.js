@@ -11,16 +11,27 @@ export async function makePdf(docEl, { onProgress } = {}) {
   const [{ jsPDF }, { default: html2canvas }] = await Promise.all([import('jspdf'), import('html2canvas')]);
 
   const wrap = document.createElement('div');
-  wrap.style.cssText = `position:fixed;left:-${A4_PX * 3}px;top:0;width:${A4_PX}px;pointer-events:none;background:#fff;`;
+  // 화면 밖(왼쪽 먼 곳)에 두면 아이폰에서 휴대폰 화면 폭만큼만 그려져 오른쪽이 잘린다 → 화면 맨 위 뒤쪽(z-index -1)에 둔다
+  wrap.style.cssText = `position:absolute;left:0;top:0;width:${A4_PX}px;z-index:-1;pointer-events:none;background:#fff;`;
   const clone = docEl.cloneNode(true);
   clone.classList.add('pdf-mode');
   wrap.appendChild(clone);
-  docEl.parentElement.appendChild(wrap);
-  // 사진이 다 뜬 뒤에 잰다
+  document.body.appendChild(wrap);
+  // 사진을 PDF에 넣을 수 있는 형태(데이터)로 바꿔 둔다. 구글 사진 주소는 다른 주소로 넘겨 주는 방식이라
+  // 그대로는 그림 복사 허락(CORS)이 없어 빠진다 → 넘기기 전 진짜 주소를 받아 직접 불러온다
+  const imgs = [...clone.querySelectorAll('img')].filter((im) => /^https?:/.test(im.getAttribute('src') || ''));
+  let photoFail = 0;
+  await Promise.all(imgs.map(async (im) => {
+    const data = await toDataUrl(im.getAttribute('src'));
+    if (data) { im.removeAttribute('srcset'); im.src = data; } else { photoFail++; im.remove(); }
+  }));
+  // 사진을 하나도 못 넣은 사진 칸은 빈칸으로 남지 않게 없앤다
+  clone.querySelectorAll('.pr-photos').forEach((box) => { if (!box.querySelector('img')) box.remove(); });
   await Promise.all([...clone.querySelectorAll('img')].map((img) => (img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; setTimeout(r, 5000); }))));
 
   const shot = async (el) => {
-    const c = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false, imageTimeout: 8000 });
+    const c = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false, imageTimeout: 8000,
+      windowWidth: A4_PX, scrollX: -window.scrollX, scrollY: -window.scrollY });
     return c.width && c.height ? c : null;
   };
   const base = clone.getBoundingClientRect();
@@ -92,10 +103,50 @@ export async function makePdf(docEl, { onProgress } = {}) {
       }
       onProgress?.(i + 1, pieces.length);
     }
-    return pdf.output('blob');
+    const blob = pdf.output('blob');
+    blob.photoFail = photoFail; blob.photoTotal = imgs.length;
+    return blob;
   } finally {
     wrap.remove();
   }
+}
+
+const timeout = (ms) => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
+const blobToData = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
+async function viaImage(url) {
+  return new Promise((ok) => {
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = () => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = im.naturalWidth; c.height = im.naturalHeight;
+        c.getContext('2d').drawImage(im, 0, 0);
+        ok(c.toDataURL('image/jpeg', 0.85));
+      } catch { ok(null); }
+    };
+    im.onerror = () => ok(null);
+    setTimeout(() => ok(null), 10000);
+    im.src = url;
+  });
+}
+// 사진 주소 → data: 주소. 실패하면 null
+async function toDataUrl(src) {
+  let url = src;
+  try {
+    // 구글 장소 사진(…/media?…): 넘겨 주지 말고 진짜 사진 주소(photoUri)를 알려 달라고 한다
+    if (/places\.googleapis\.com\/v1\/.+\/media/.test(src)) {
+      const u = new URL(src);
+      u.searchParams.set('skipHttpRedirect', 'true');
+      const r = await fetch(u, { signal: timeout(10000) });
+      if (r.ok) { const j = await r.json(); if (j.photoUri) url = j.photoUri; }
+    }
+  } catch { /* 그대로 시도 */ }
+  try {
+    const r = await fetch(url, { mode: 'cors', signal: timeout(10000) });
+    if (r.ok) { const b = await r.blob(); if (b.type.startsWith('image/')) return await blobToData(b); }
+  } catch { /* 다음 방법 */ }
+  return viaImage(url);
 }
 
 // 만든 PDF를 저장·공유. 공유 창(파일에 저장·카톡 등)을 먼저, 안 되면 내려받기
