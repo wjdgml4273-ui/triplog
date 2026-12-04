@@ -10,6 +10,7 @@ import { listBookings } from '../data/bookings.js';
 import { EMERGENCY_NUMBERS, CONSULAR_CALL, PHRASES, COUNTRY_LANG, LANG_NAME } from '../data/templates.js';
 import { go } from '../router.js';
 import { hoursText } from '../data/places.js';
+import { savePdf } from '../data/make-pdf.js';
 
 const PARTS = [
   { key: 'plan', label: '일정표', on: true },
@@ -145,18 +146,11 @@ export default async function print({ params, query }) {
         <section class="card">
           <p class="small muted" style="margin-top:0">넣을 항목을 고르고 [인쇄]를 누르세요. 휴대폰은 인쇄 화면에서 'PDF로 저장'이나 공유를 고르면 파일로 갖고 다닐 수 있어요.</p>
           <div class="pr-pick">${PARTS.map((p) => html`<label class="check-line"><input type="checkbox" data-k="${p.key}" ${on[p.key] ? 'checked' : ''}> ${p.label}</label>`)}</div>
-          <button type="button" class="btn btn-primary" id="do-print" style="margin-top:12px">${icon('download', 18)}인쇄 / PDF로 저장</button>
-          <div class="pr-ios" id="pr-ios" hidden>
-            <p style="margin:0 0 6px"><b>아이폰 홈 화면 앱에서는 인쇄가 막혀 있어요.</b> Safari에서 같은 화면을 열면 PDF로 저장할 수 있어요.</p>
-            <ol class="small" style="margin:0 0 10px;padding-left:18px">
-              <li>아래 [Safari에서 열기]를 누르거나, [주소 복사] 후 Safari 주소창에 붙여넣기 (처음 한 번은 로그인 필요)</li>
-              <li>Safari에서 [인쇄 / PDF로 저장] → 공유 버튼(□↑) → <b>파일에 저장</b></li>
-            </ol>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <a class="btn btn-sm" id="pr-open" href="#" target="_blank" rel="noopener">Safari에서 열기</a>
-              <button type="button" class="btn btn-sm" id="pr-copy">주소 복사</button>
-            </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+            <button type="button" class="btn btn-primary" id="do-pdf">${icon('download', 18)}PDF 파일로 저장</button>
+            <button type="button" class="btn" id="do-print">프린터로 인쇄</button>
           </div>
+          <p class="small muted" id="pdf-msg" style="margin:8px 0 0" hidden></p>
         </section>
         <p class="hint">아래가 인쇄될 모습이에요.</p>
       </div>
@@ -194,23 +188,37 @@ export default async function print({ params, query }) {
         try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* 저장 못 해도 이번엔 반영 */ }
         go(`/trip/${trip.id}/print?${new URLSearchParams(Object.fromEntries(Object.entries(next).map(([k, v]) => [k, v ? '1' : '0'])))}`, { replace: true });
       }));
-      // 휴대폰(특히 아이폰)은 누른 순간에 바로 print()를 불러야 인쇄 창이 뜬다 (setTimeout을 끼우면 막힘)
+      // 인쇄 창은 누른 순간 바로 불러야 뜬다 (아이폰 홈 화면 앱에선 인쇄 자체가 막혀 있어 숨김)
       const btn = root.querySelector('#do-print');
-      const ua = navigator.userAgent;
-      const isIOS = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-      const box = root.querySelector('#pr-ios');
-      const open = root.querySelector('#pr-open');
-      open.href = location.href;
-      root.querySelector('#pr-copy').addEventListener('click', async (e) => {
-        try { await navigator.clipboard.writeText(location.href); e.target.textContent = '복사했어요'; }
-        catch { prompt('이 주소를 복사하세요', location.href); }
+      const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (isIOS && (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches)) btn.hidden = true;
+      btn.addEventListener('click', () => window.print());
+      // PDF 파일: 1) 만들기(몇 초) 2) 다 되면 [저장·공유]를 한 번 더 눌러 저장 (공유 창은 누른 순간에만 열려서 두 번 누름)
+      const pdfBtn = root.querySelector('#do-pdf');
+      const msg = root.querySelector('#pdf-msg');
+      const pdfLabel = pdfBtn.innerHTML;
+      let ready = null;
+      pdfBtn.addEventListener('click', async () => {
+        if (ready) {
+          const r = await savePdf(ready, trip.title).catch(() => 'fail');
+          msg.hidden = false;
+          msg.textContent = r === 'download' ? '내려받았어요. 다운로드 폴더(파일 앱)에서 열어 보세요.' : r === 'fail' ? '저장하지 못했어요. 다시 눌러 보세요.' : r === 'shared' ? '저장했어요.' : '';
+          return;
+        }
+        pdfBtn.disabled = true; btn.disabled = true;
+        msg.hidden = false; msg.textContent = '사진이 많으면 10~30초쯤 걸려요. 화면을 끄지 말고 기다려 주세요.';
+        try {
+          const { makePdf } = await import('../data/make-pdf.js');
+          ready = await makePdf(root.querySelector('.pr-doc'), { onProgress: (d, n) => { pdfBtn.textContent = `PDF 만드는 중 ${Math.round((d / n) * 100)}%`; } });
+          pdfBtn.innerHTML = `${icon('download', 18)}다 됐어요 · 저장·공유하기`;
+          msg.textContent = `PDF ${(ready.size / 1048576).toFixed(1)}MB. 아이폰은 [저장·공유] → '파일에 저장'을 고르면 돼요.`;
+        } catch (e) {
+          pdfBtn.innerHTML = pdfLabel;
+          msg.textContent = 'PDF를 만들지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';
+          console.error(e);
+        } finally { pdfBtn.disabled = false; btn.disabled = false; }
       });
-      btn.addEventListener('click', () => {
-        if (isIOS && standalone) { box.hidden = false; box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
-        try { window.print(); } catch { box.hidden = false; }
-      });
-      if (detStops.length) fillDetails(root, detStops, btn);
+      if (detStops.length) fillDetails(root, detStops, pdfBtn);
     },
   };
 }

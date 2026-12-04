@@ -1114,4 +1114,3 @@ details.add-fold { margin-top: 10px; } details.add-fold > summary { cursor: poin
 .unpaid li:first-child { border-top: none; }
 .unpaid .tr-orig { display: inline; margin-left: 4px; }
 .em-stays ul { list-style: none; margin: 4px 0 0; padding: 0; } .em-stays li { padding: 6px 0; border-top: 1px solid var(--line-2, #e3e8ec); } .em-stays li:first-child { border-top: none; } .em-stays .tr-orig { display: inline; margin-left: 6px; }
-.pr-ios { margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--surface-2, #f3f6f8); font-size: 14px; }
