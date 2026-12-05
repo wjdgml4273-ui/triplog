@@ -1,5 +1,6 @@
 // 4 여행 홈: 항공 요약 카드 + 일차 탭 + 동선 지도 + 일정
 // 지도는 M3에서 구글 Maps JavaScript API + Routes API로 교체한다. 지금은 좌표로 그린 미리보기.
+import { isGuestTrip } from '../data/store.js';
 import { tripNav } from '../ui/trip-nav.js';
 import { html, dday, tripRange, fmtShort, addDays, parseDate, gmapsRouteUrl, toast } from '../ui/util.js';
 import { icon } from '../ui/icons.js';
@@ -27,7 +28,8 @@ export default async function trip({ params, query }) {
   const t = await store.getTrip(params.id);
   if (!t) throw new Error('여행을 찾을 수 없어요.');
   // 숙소를 바꿨으면 이미 짠 일정의 숙소 줄도 새 숙소로 (조용히)
-  const staySynced = await import('../data/stay-sync.js').then((m) => m.syncStayStops(t)).catch(() => []);
+  const guest = isGuestTrip(t);
+  const staySynced = guest ? [] : await import('../data/stay-sync.js').then((m) => m.syncStayStops(t)).catch(() => []);
   const [dest, items, counts, flights] = await Promise.all([
     tripDest(t),
     store.getItinerary(t.id),
@@ -88,7 +90,7 @@ export default async function trip({ params, query }) {
       <ol class="steps">
         ${steps.map((x) => html`<li class="${x.done ? 'is-done' : ''} ${x === nextStep ? 'is-next' : ''}"><a href="${x.href}"><i aria-hidden="true">${x.done ? icon('check', 12, 3) : ''}</i><span>${x.label}</span></a></li>`)}
       </ol>
-      ${nextStep ? html`
+      ${!guest && nextStep ? html`
         <a class="next-act" href="${nextStep.href}">
           <span><span class="muted small">다음 할 일</span><b>${nextStep.next}</b><span class="muted small">${nextStep.why}</span></span>
           ${icon('chevron', 20, 2)}
@@ -123,8 +125,8 @@ export default async function trip({ params, query }) {
       <div class="plan-head">
         <div class="weather-note" id="wx">${icon('sun', 16)}<span>날씨 불러오는 중…</span></div>
         <span class="plan-btns">
-          <a class="btn btn-small" href="#/trip/${t.id}/auto">${icon('replay', 18)}자동으로 짜기</a>
-          <a class="btn btn-small" href="#/trip/${t.id}/edit?day=${day}">${icon('edit', 18)}일정 편집</a>
+          ${guest ? '' : html`<a class="btn btn-small" href="#/trip/${t.id}/auto">${icon('replay', 18)}자동으로 짜기</a>
+          <a class="btn btn-small" href="#/trip/${t.id}/edit?day=${day}">${icon('edit', 18)}일정 편집</a>`}
           ${items.length ? html`<a class="btn btn-small" href="#/trip/${t.id}/print">${icon('download', 18)}인쇄·PDF</a>` : ''}
         </span>
       </div>
@@ -137,7 +139,8 @@ export default async function trip({ params, query }) {
       ${tripNav(t, 'home')}
       <div class="trip-head">
         <h1 class="h1">${t.title}</h1>
-        <details class="menu">
+        ${guest ? '' : html`<button type="button" class="share-chip ${t.visibility === 'family' ? 'on' : ''}" id="share-fam" aria-pressed="${t.visibility === 'family' ? 'true' : 'false'}">${icon('people', 16)}${t.visibility === 'family' ? '가족과 공유 중' : '가족과 공유'}</button>`}
+        <details class="menu" ${guest ? 'hidden' : ''}>
           <summary class="icon-btn" aria-label="여행 설정">${icon('more', 22)}</summary>
           <div class="menu-pop">
             <a href="#/trip/${t.id}/timing">날짜·기간 바꾸기</a>
@@ -162,6 +165,22 @@ export default async function trip({ params, query }) {
     body,
     keepScroll: query.has('day'),
     mount(root, ctx) {
+      // 가족과 공유 켜기·끄기
+      root.querySelector('#share-fam')?.addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        const fam = await store.family().catch(() => null);
+        if (!fam) return toast('가족 공유는 이메일 계정으로 로그인했을 때만 돼요.');
+        if (!fam.me?.family_id) { if (confirm('먼저 가족을 만들고 초대 링크를 보내야 해요. 설정으로 갈까요?')) go('/settings'); return; }
+        const on = t.visibility !== 'family';
+        if (!on && !confirm('가족 공유를 끌까요? 가족 화면에서 이 여행이 안 보이게 돼요.')) return;
+        btn.disabled = true;
+        try {
+          await store.shareTrip(t.id, on);
+          Object.keys(localStorage).filter((k) => k.startsWith('triplog:off:') && (k.includes(t.id) || k.includes('listTrips'))).forEach((k) => localStorage.removeItem(k));
+          toast(on ? `가족(${fam.members.length}명)이 이 여행을 볼 수 있어요. 기록은 각자 따로예요.` : '가족 공유를 껐어요');
+          ctx.rerender();
+        } catch (err) { toast(err.message); btn.disabled = false; }
+      });
       if (staySynced.length) toast(`바뀐 숙소를 ${staySynced.join("·")}일차 일정에 반영했어요`);
       const svgs = [...root.querySelectorAll('.map-svg[data-line]')];
       const drawAll = (animate) => svgs.forEach((svg) => drawRoute(svg, animate));
@@ -198,7 +217,7 @@ export default async function trip({ params, query }) {
               }));
               box.querySelector('.map-bg')?.remove();
               // 직선(어림값)인 구간이 있으면 실제 도로 경로를 받아 저장하고 다시 그린다
-              if (dayItems.some((i) => i.kind === 'leg' && i.travel_estimated !== false)) {
+              if (!guest && dayItems.some((i) => i.kind === 'leg' && i.travel_estimated !== false)) {
                 const note = document.createElement('span');
                 note.className = 'map-note';
                 note.textContent = '실제 도로 경로를 받는 중…';

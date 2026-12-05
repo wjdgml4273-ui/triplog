@@ -1,4 +1,5 @@
 // 3 계획: 항공권 가격 기록 · 숙소 후보 비교 · 예산
+import { isGuestTrip } from '../data/store.js';
 import { tripNav } from '../ui/trip-nav.js';
 import { html, fmtShort, addDays, toast, localToday } from '../ui/util.js';
 import { icon } from '../ui/icons.js';
@@ -46,7 +47,7 @@ export default async function plan({ params, query }) {
   let bookings = ['book', 'stay', 'budget'].includes(tab) ? await listBookings(trip.id).catch(() => []) : [];
   // 이 기능 전에 예약 표시한 항공권도 예약 모음에 보이게
   const bookedF = flights.find((f) => f.booked);
-  if (tab === 'book' && bookedF && !bookings.some((x) => x.ref === `flight:${bookedF.id}`)) {
+  if (!isGuestTrip(trip) && tab === 'book' && bookedF && !bookings.some((x) => x.ref === `flight:${bookedF.id}`)) {
     await syncRefBooking(trip, `flight:${bookedF.id}`, flightBooking({ trip, people: trip.travelers || 1, origin: originFor(trip, flights) }, bookedF)).catch(() => {});
     bookings = await listBookings(trip.id);
   }
@@ -1016,7 +1017,7 @@ function mountBudget(root, ctx, reload) {
     reload();
   }));
   // 예약(항공·숙소·투어·렌터카·보험) 금액을 예산에 맞춘다 — 직접 고친 항목은 빼고
-  ba().then((m) => m.syncAutoBudget(trip.id)).then((changed) => { if (changed) reload(); }).catch(() => {});
+  if (!isGuestTrip(trip)) ba().then((m) => m.syncAutoBudget(trip.id)).then((changed) => { if (changed) reload(); }).catch(() => {});
   root.querySelectorAll('.js-apply').forEach((b) => b.addEventListener('click', async () => {
     const cat = b.closest('li').dataset.cat;
     await save(cat, Number(b.dataset.v));

@@ -1,4 +1,5 @@
 // 내 여행 목록
+import { isGuestTrip } from '../data/store.js';
 import { html, dday, tripRange, tripRangeShort } from '../ui/util.js';
 import { icon } from '../ui/icons.js';
 import { TRIP_STATUS } from '../config.js';
@@ -25,7 +26,7 @@ export default async function trips({ user }) {
               <li><a class="trip-card" href="#/trip/${t.id}">
                 <span class="trip-code">${t.airport || dests[i]?.airport || '✈'}</span>
                 <span class="trip-body">
-                  <b>${t.title}</b>
+                  <b>${t.title}${isGuestTrip(t) ? html`<span class="shared-tag">공유받음</span>` : t.visibility === 'family' ? html`<span class="shared-tag">가족 공유</span>` : ''}</b>
                   <span class="muted small">${tripRangeShort(t)}</span>
                 </span>
                 <span class="trip-meta">

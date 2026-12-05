@@ -1,4 +1,5 @@
 // 6 여행 중: 경비 기록 — 현지 돈으로 적으면 원화로 바꿔 예산과 비교
+import { isGuestTrip } from '../data/store.js';
 import { tripNav } from '../ui/trip-nav.js';
 import { html, fmtMD, toast, localToday } from '../ui/util.js';
 import { icon } from '../ui/icons.js';
@@ -19,7 +20,7 @@ export default async function money({ params, query }) {
   const info = country ? await countryInfo(country).catch(() => ({})) : {};
   const local = currencyCode(info.currencies?.[0]) || trip.currency || null;
   // 예약 금액을 예산에 먼저 맞춰 두고 (직접 고친 항목은 그대로)
-  await import('../data/budget-auto.js').then((m) => m.syncAutoBudget(trip.id)).catch(() => {});
+  if (!isGuestTrip(trip)) await import('../data/budget-auto.js').then((m) => m.syncAutoBudget(trip.id)).catch(() => {});
   const [expenses, budgets, fx, bookings] = await Promise.all([
     store.list('expenses', trip.id),
     store.list('budgets', trip.id),

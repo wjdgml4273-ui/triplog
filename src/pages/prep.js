@@ -1,4 +1,5 @@
 // 5 준비: D-day 할 일 · 준비물 · 입국·비상 정보 · 예약 서류
+import { isGuestTrip } from '../data/store.js';
 import { tripNav } from '../ui/trip-nav.js';
 import { html, addDays, fmtMD, dday, parseDate, toast } from '../ui/util.js';
 import { icon } from '../ui/icons.js';
@@ -28,7 +29,7 @@ export default async function prep({ params, query }) {
   const stayRows = stayPlan(allStays, nightsN).picked.map((x) => ({ s: x, r: stayNights(x, nightsN) }));
 
   // 처음 열면 기본 목록을 넣어 준다 (이미 있는 항목 이름은 건너뜀)
-  if (!trip.prep_seeded) {
+  if (!trip.prep_seeded && !isGuestTrip(trip)) {
     const names = new Set(tasks.map((t) => t.content));
     let n = tasks.length;
     // 한 번에 넣기 (한 줄씩 넣으면 40번 왕복이라 느리다)
@@ -45,7 +46,7 @@ export default async function prep({ params, query }) {
   }
 
   // 여행에 맞춰 할 일·준비물 더하기 (바다·더운 곳·추운 때·저가항공, 공항 도착 시각, 바우처 자동 완료)
-  const smart = await import('../data/prep-smart.js').then((m) => m.smartPrep(trip, dest)).catch(() => null);
+  const smart = isGuestTrip(trip) ? null : await import('../data/prep-smart.js').then((m) => m.smartPrep(trip, dest)).catch(() => null);
   if (smart?.changed) tasks = await store.list('tasks', trip.id);
   const why = smart ? [smart.conditions.beach && '바다', smart.conditions.hot && '더운 곳', smart.conditions.cold && '추운 날씨', smart.conditions.lcc && '저가항공'].filter(Boolean) : [];
 

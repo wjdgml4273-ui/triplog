@@ -9,7 +9,10 @@ import { go } from '../router.js';
 import { HOME_AIRPORTS, getHomeAirport, setHomeAirport, detectHomeAirport, airportInfo } from '../data/home-airport.js';
 import { usageThisMonth, FREE_CAPS } from '../data/usage.js';
 
+export const inviteUrl = (fid) => `${location.origin}/#/join/${fid}`;
+
 export default async function settings({ user }) {
+  const fam = await store.family().catch(() => null);
   const home = getHomeAirport();
   const usage = usageThisMonth();
   const installed = isStandalone();
@@ -28,6 +31,21 @@ export default async function settings({ user }) {
         <a class="btn btn-small" href="#/archive">${icon('archive', 18)}서류 보관함</a>
         <a class="btn btn-small" href="#/journal">${icon('journal', 18)}여행 기록</a>
       </div>
+      <section class="card" id="family">
+        <h2 class="h3">가족과 같이 쓰기</h2>
+        ${!fam ? html`<p class="small muted">가족 공유는 이메일 계정으로 로그인했을 때 쓸 수 있어요.</p>`
+          : !fam.me?.family_id ? html`
+            <p class="small muted" style="margin-top:0">초대 링크를 보내면 가족이 같은 앱에서 공유한 여행의 일정·숙소·예약·예산을 볼 수 있어요. 기록(일기·사진)은 각자 따로예요.</p>
+            <button type="button" class="btn btn-primary btn-small" id="fam-make">${icon('plus', 18, 2)}가족 초대 링크 만들기</button>`
+          : html`
+            <ul class="fam-list">${fam.members.map((m) => html`<li>${icon('user', 18)}<b>${m.display_name || '이름 없음'}</b>${m.id === fam.me.id ? html`<span class="muted small">나</span>` : ''}</li>`)}</ul>
+            <div class="row-gap" style="margin-top:8px">
+              <button type="button" class="btn btn-primary btn-small" id="fam-share">${icon('send', 18)}초대 링크 보내기</button>
+              <button type="button" class="btn btn-small" id="fam-copy">링크 복사</button>
+            </div>
+            <label class="field" style="margin-top:12px;max-width:320px"><span class="field-label">가족에게 보이는 내 이름</span><input class="input input-sm" id="fam-name" value="${fam.me.display_name || ''}"></label>
+            <p class="hint">여행마다 여행 화면 위의 <b>[가족과 공유]</b>를 켜야 그 여행이 보여요. <button type="button" class="link-btn small" id="fam-leave">가족에서 나가기</button></p>`}
+      </section>
 
       <section class="card">
         <h2 class="h3">계정</h2>
@@ -78,6 +96,25 @@ export default async function settings({ user }) {
     active: 'settings',
     body,
     mount(root) {
+      // 가족
+      const famShare = async (fid) => {
+        const url = inviteUrl(fid);
+        const text = `여행 앱 Trip Log에서 우리 여행 일정을 같이 봐요. 링크를 열고 이메일로 가입·로그인하면 돼요.\n${url}`;
+        if (navigator.share) await navigator.share({ title: 'Trip Log 가족 초대', text }).catch(() => {});
+        else { await navigator.clipboard?.writeText(url); toast('초대 링크를 복사했어요'); }
+      };
+      root.querySelector('#fam-make')?.addEventListener('click', async () => {
+        const fid = crypto.randomUUID();
+        try { await store.setFamily(fid); toast('가족을 만들었어요. 초대 링크를 보내세요.'); await famShare(fid); go('/settings', { replace: true }); } catch (e) { toast(e.message); }
+      });
+      root.querySelector('#fam-share')?.addEventListener('click', () => famShare(fam.me.family_id));
+      root.querySelector('#fam-copy')?.addEventListener('click', async () => { await navigator.clipboard?.writeText(inviteUrl(fam.me.family_id)); toast('초대 링크를 복사했어요'); });
+      root.querySelector('#fam-name')?.addEventListener('change', async (e) => { await store.setDisplayName(e.target.value.trim()).catch((err) => toast(err.message)); toast('이름을 바꿨어요'); });
+      root.querySelector('#fam-leave')?.addEventListener('click', async () => {
+        if (!confirm('가족에서 나갈까요? 공유받은 여행이 더 이상 안 보이고, 내가 공유한 여행도 가족에게 안 보여요.')) return;
+        await store.setFamily(null).catch((e) => toast(e.message));
+        go('/settings', { replace: true });
+      });
       root.querySelector('#tr-retry')?.addEventListener('click', () => { trRetry(); location.reload(); });
       root.querySelector('#logout').addEventListener('click', async () => {
         await store.auth.signOut();

@@ -20,7 +20,19 @@ export async function createSupabaseAdapter() {
   // 공통 칸 중 owner_id는 DB 기본값(auth.uid())에 맡긴다
   const strip = (row) => { const { owner_id, ...rest } = row; return rest; };
   // 여러 행을 한 번에 넣을 때, 어떤 행에 없는 칸은 null로 들어간다 → 빈칸 안 되는 칸은 기본값을 채워 보낸다
-  const itemRow = (row) => ({ ...strip(row), travel_estimated: row.travel_estimated ?? true });
+  const itemRow0 = (row) => ({ ...strip(row), travel_estimated: row.travel_estimated ?? true });
+
+  // 가족 공유: 공유한 여행의 하위 데이터(일정·숙소·예약·예산·경비·할 일…)는 'family'로 저장 → 같은 가족이 읽을 수 있다.
+  // 기록(journal_entries)·서류(documents)는 늘 나만 보기.
+  const SHARED = ['date_options', 'flight_prices', 'stays', 'places', 'itinerary_items', 'tasks', 'budgets', 'expenses', 'bookings'];
+  const visCache = new Map();
+  const noteVis = (t) => { if (t?.id) visCache.set(t.id, t.visibility || 'private'); return t; };
+  const visOf = async (tripId) => {
+    if (!visCache.has(tripId)) noteVis(must(await sb.from('trips').select('id,visibility').eq('id', tripId).maybeSingle()) || { id: tripId });
+    return visCache.get(tripId);
+  };
+  const withVis = async (table, row) => (SHARED.includes(table) && row.trip_id && (await visOf(row.trip_id)) === 'family' ? { ...row, visibility: 'family' } : row);
+  const itemRow = (row) => itemRow0(row);
 
   return {
     mode: 'supabase',
@@ -49,21 +61,23 @@ export async function createSupabaseAdapter() {
       },
     },
     async listTrips() {
-      return must(await sb.from('trips').select('*').order('start_date', { ascending: true, nullsFirst: false }));
+      const rows = must(await sb.from('trips').select('*').order('start_date', { ascending: true, nullsFirst: false }));
+      rows.forEach(noteVis);
+      return rows;
     },
-    async getTrip(id) { return must(await sb.from('trips').select('*').eq('id', id).maybeSingle()); },
+    async getTrip(id) { return noteVis(must(await sb.from('trips').select('*').eq('id', id).maybeSingle())); },
     async createTrip(fields) { return must(await sb.from('trips').insert(strip(fields)).select().single()); },
     async updateTrip(id, patch) { return must(await sb.from('trips').update(patch).eq('id', id).select().single()); },
     async deleteTrip(id) { await import('./files.js').then((m) => m.removeTripDocs(id)).catch(() => {}); must(await sb.from('trips').delete().eq('id', id)); },
-    async addItineraryItems(rows) { if (rows.length) must(await sb.from('itinerary_items').insert(rows.map(itemRow))); },
+    async addItineraryItems(rows) { if (rows.length) must(await sb.from('itinerary_items').insert(await Promise.all(rows.map((r) => withVis('itinerary_items', itemRow(r)))))); },
     async replaceItinerary(tripId, rows) {
       must(await sb.from('itinerary_items').delete().eq('trip_id', tripId));
-      if (rows.length) must(await sb.from('itinerary_items').insert(rows.map(itemRow)));
+      if (rows.length) must(await sb.from('itinerary_items').insert(await Promise.all(rows.map((r) => withVis('itinerary_items', itemRow(r))))));
     },
     async listDateOptions(tripId) {
       return must(await sb.from('date_options').select('*').eq('trip_id', tripId).order('start_date'));
     },
-    async addDateOption(fields) { return must(await sb.from('date_options').insert(strip(fields)).select().single()); },
+    async addDateOption(fields) { return must(await sb.from('date_options').insert(await withVis('date_options', strip(fields))).select().single()); },
     async updateDateOption(id, patch) { return must(await sb.from('date_options').update(patch).eq('id', id).select().single()); },
     async deleteDateOption(id) { must(await sb.from('date_options').delete().eq('id', id)); },
     async getItinerary(tripId) {
@@ -72,8 +86,33 @@ export async function createSupabaseAdapter() {
     async list(table, tripId) {
       return must(await sb.from(table).select('*').eq('trip_id', tripId).order('created_at'));
     },
-    async insertMany(table, rows) { if (rows.length) must(await sb.from(table).insert(rows.map(strip))); },
-    async insert(table, fields) { return must(await sb.from(table).insert(strip(fields)).select().single()); },
+    async insertMany(table, rows) { if (rows.length) must(await sb.from(table).insert(await Promise.all(rows.map((r) => withVis(table, strip(r)))))); },
+
+    // ---- 가족 ----
+    async family() {
+      const { data } = await sb.auth.getSession();
+      const uid = data.session?.user?.id;
+      if (!uid) return null;
+      const me = must(await sb.from('members').select('*').eq('id', uid).maybeSingle());
+      const members = me?.family_id ? must(await sb.from('members').select('id,display_name,family_id').eq('family_id', me.family_id)) : [];
+      return { me, members };
+    },
+    async setFamily(familyId) {
+      const { data } = await sb.auth.getSession();
+      must(await sb.from('members').update({ family_id: familyId, visibility: 'family' }).eq('id', data.session.user.id));
+    },
+    async setDisplayName(name) {
+      const { data } = await sb.auth.getSession();
+      must(await sb.from('members').update({ display_name: name }).eq('id', data.session.user.id));
+    },
+    // 여행 하나를 가족과 공유하거나 끊기 (기록·서류는 빼고)
+    async shareTrip(tripId, on) {
+      const v = on ? 'family' : 'private';
+      must(await sb.from('trips').update({ visibility: v }).eq('id', tripId));
+      visCache.set(tripId, v);
+      for (const t of SHARED) must(await sb.from(t).update({ visibility: v }).eq('trip_id', tripId));
+    },
+    async insert(table, fields) { return must(await sb.from(table).insert(await withVis(table, strip(fields))).select().single()); },
     async patch(table, id, patch) { return must(await sb.from(table).update(patch).eq('id', id).select().single()); },
     async remove(table, id) { must(await sb.from(table).delete().eq('id', id)); },
     async tripCounts(tripId) {

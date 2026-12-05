@@ -93,6 +93,11 @@ function seedDb() {
 const localAdapter = {
   mode: 'local',
   async init() { load(); },
+  // 가족 공유는 계정(이메일) 모드에서만
+  async family() { return null; },
+  async setFamily() { throw new Error('가족 공유는 이메일 계정으로 로그인했을 때만 돼요.'); },
+  async setDisplayName() {},
+  async shareTrip() { throw new Error('가족 공유는 이메일 계정으로 로그인했을 때만 돼요.'); },
   auth: {
     async getUser() {
       try { return JSON.parse(localStorage.getItem(USER_KEY)); } catch { return null; }
@@ -330,3 +335,6 @@ export async function replaceAllDays(tripId, daysStops) {
   });
   await store.replaceItinerary(tripId, rows);
 }
+
+// 공유받은 여행인가 (내가 만든 게 아니면 보기 전용 — 경비·기록은 내 것으로 적을 수 있음)
+export const isGuestTrip = (trip) => !!(trip?.owner_id && globalThis.__uid && trip.owner_id !== globalThis.__uid);

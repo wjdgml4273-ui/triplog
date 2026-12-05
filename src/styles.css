@@ -1132,3 +1132,10 @@ details.add-fold { margin-top: 10px; } details.add-fold > summary { cursor: poin
 .pdf-mode .pr-tag, .pdf-mode .pr-chips span, .pdf-mode .pr-daynum { display: inline-block; line-height: 1.6; vertical-align: middle; }
 .pdf-mode td, .pdf-mode p, .pdf-mode li { overflow-wrap: anywhere; }
 .pdf-mode .pr-time { white-space: nowrap; overflow-wrap: normal; }
+.invite-note { background: var(--sea-tint, #e6f1f5); border-radius: 10px; padding: 10px 12px; font-size: 14px; text-align: left; } .fam-list { list-style: none; margin: 0; padding: 0; } .fam-list li { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+/* 가족 공유 */
+.share-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line-2, #dde4ea); background: var(--surface, #fff); color: var(--ink); font: 600 13px var(--font); cursor: pointer; white-space: nowrap; }
+.share-chip.on { background: #e8f5ee; border-color: #9ccbb1; color: #1f6b45; }
+.trip-head { flex-wrap: wrap; }
+.guest-note { margin: 4px 0 8px; padding: 8px 12px; border-radius: 10px; background: #fff6e0; color: #6b5214; font-size: 13px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.trip-card .shared-tag { font-size: 11px; font-weight: 700; color: #1f6b45; background: #e8f5ee; border-radius: 6px; padding: 1px 6px; margin-left: 6px; }

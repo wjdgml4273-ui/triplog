@@ -1,4 +1,5 @@
 // 6 여행 중: 지금 뭐 하지? — 오늘 일정에서 다음 장소, 길찾기·그랩, 오늘 날씨, 바로가기
+import { isGuestTrip } from '../data/store.js';
 import { tripNav } from '../ui/trip-nav.js';
 import { ongoingTrip } from '../ui/shell.js';
 import { html, addDays, parseDate, fmtMD, localToday } from '../ui/util.js';
@@ -13,7 +14,7 @@ export default async function now({ params, query }) {
   const trip = await store.getTrip(params.id);
   if (!trip) throw new Error('여행을 찾을 수 없어요.');
   const dest = await tripDest(trip);
-  await import('../data/stay-sync.js').then((m) => m.syncStayStops(trip)).catch(() => []);
+  if (!isGuestTrip(trip)) await import('../data/stay-sync.js').then((m) => m.syncStayStops(trip)).catch(() => []);
   const items = await store.getItinerary(trip.id);
   const dayCount = Math.max(1, (trip.nights ?? 0) + 1, ...items.map((i) => i.day));
 

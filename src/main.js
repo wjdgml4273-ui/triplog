@@ -13,6 +13,7 @@ route('/explore/:code', () => import('./pages/explore.js'));
 route('/city/:id', () => import('./pages/city.js'));
 route('/trips', () => import('./pages/trips.js'));
 route('/new', () => import('./pages/new.js'));
+route('/join/:fid', () => import('./pages/join.js'));
 route('/trip/:id', () => import('./pages/trip.js'));
 route('/trip/:id/timing', () => import('./pages/timing.js'));
 route('/trip/:id/plan', () => import('./pages/plan.js'));
@@ -43,8 +44,16 @@ async function render(opts = {}) {
   const y = window.scrollY;
   if (!silent) document.documentElement.classList.add('is-loading');
   const user = await store.auth.getUser();
+  globalThis.__uid = user?.id || null; // 공유받은 여행 구분용
 
+  if (!user && path.startsWith('/join/')) sessionStorage.setItem('triplog:next', path); // 초대 링크: 로그인 뒤 다시 여기로
   if (!user && !path.startsWith('/login')) return go('/login', { replace: true });
+  // 로그인 전에 가려던 곳(예: 가족 초대 링크)이 있으면 그리로
+  if (user && sessionStorage.getItem('triplog:next') && (path === '/' || path.startsWith('/login') || path === '/trips')) {
+    const next = sessionStorage.getItem('triplog:next');
+    sessionStorage.removeItem('triplog:next');
+    return go(next, { replace: true });
+  }
   if (user && (path === '/' || path.startsWith('/login'))) return go('/trips', { replace: true });
   // 앱을 처음 열 때 여행 중이면 바로 '오늘' 화면으로 (한 번만)
   if (user && path === '/trips' && !sessionStorage.getItem('triplog:opened')) {

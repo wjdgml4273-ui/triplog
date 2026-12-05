@@ -1,4 +1,5 @@
 // 인쇄용 여행 안내서: 고른 항목만 A4에 모아 인쇄하거나 PDF로 저장 (들고 다니면서 보기)
+import { isGuestTrip } from '../data/store.js';
 import { tripNav } from '../ui/trip-nav.js';
 import { html, fmtShort, addDays, tripRange } from '../ui/util.js';
 
@@ -27,7 +28,7 @@ const KEY = 'triplog:print:v1';
 export default async function print({ params, query }) {
   const trip = await store.getTrip(params.id);
   if (!trip) throw new Error('여행을 찾을 수 없어요.');
-  await import('../data/stay-sync.js').then((m) => m.syncStayStops(trip)).catch(() => []);
+  if (!isGuestTrip(trip)) await import('../data/stay-sync.js').then((m) => m.syncStayStops(trip)).catch(() => []);
   const [dest, items, flights, stays, bookings, tasks] = await Promise.all([
     tripDest(trip),
     store.getItinerary(trip.id),
