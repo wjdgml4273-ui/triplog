@@ -131,7 +131,8 @@ export default async function prep({ params, query }) {
 
   const em = trip.emergency || {};
   // 예전에 첫 숙소 이름이 자동으로 저장된 경우(예: 노보텔 …)는 지운다 — 이제 위 목록이 자동
-  const staysText = (t) => (t && allStays.some((x) => x.name && String(t).startsWith(x.name)) ? '' : t || '');
+  // 예전 자동 글은 '숙소 이름 · 주소(쉼표 있는)' 모양 — 지운 숙소여도 알아본다
+  const staysText = (t) => (!t ? '' : allStays.some((x) => x.name && String(t).startsWith(x.name)) || /^[^·]+ · [^·]*,/.test(t) ? '' : t);
   const nums = EMERGENCY_NUMBERS[dest.country] || null;
   const infoTab = () => html`
     <section class="card">
@@ -154,7 +155,7 @@ export default async function prep({ params, query }) {
           ${stayRows.length ? html`<ul>${stayRows.map(({ s: x, r }) => html`<li><span class="muted small">${trip.start_date ? `${fmtMD(addDays(trip.start_date, r.from - 1))} ~ ${fmtMD(addDays(trip.start_date, r.to))}` : `${r.from}~${r.to}박째`}</span> <b data-tr="name">${x.name}</b>${x.location ? html`<div class="small muted">${x.location}</div>` : ''}</li>`)}</ul>`
             : html`<p class="small muted" style="margin:4px 0 0">아직 정한 숙소가 없어요. [항공·숙소 > 숙소]에서 정하면 여기 나와요.</p>`}
         </div>
-        <label class="field span-all"><span class="field-label">숙소 메모 (전화번호·현지어 주소 등, 선택)</span><input class="input input-sm" name="stay" value="${staysText(em.stay)}" placeholder="예: 빈홀리데이즈 +84 297 …"></label>
+        <label class="field span-all"><span class="field-label">추가 메모 (선택 · 숙소가 바뀌어도 그대로 남는 글이에요. 위 숙소 목록은 자동)</span><input class="input input-sm" name="stay" value="${staysText(em.stay)}" placeholder="예: 빈홀리데이즈 +84 297 …"></label>
         <input type="hidden" name="stayTel" value="${em.stayTel || ''}">
         <label class="field"><span class="field-label">보험사 긴급 번호</span><input class="input input-sm" name="ins" value="${em.ins || ''}" inputmode="tel"></label>
         <label class="field span-all"><span class="field-label">메모 (혈액형·복용 약·알레르기 등 가족 비상 메모)</span><input class="input input-sm" name="memo" value="${em.memo || ''}"></label>
