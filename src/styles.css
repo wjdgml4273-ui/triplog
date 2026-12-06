@@ -340,12 +340,24 @@ img, svg { display: block; }
 .stage-grid a:hover { box-shadow: 0 0 0 1px var(--line); color: var(--ink); }
 .stage-grid .m-tag { position: absolute; right: 12px; top: 14px; }
 
-@media (min-width: 900px) {
-  .trip-grid { display: grid; grid-template-columns: minmax(380px, 500px) minmax(0, 1fr); gap: 28px; align-items: start; margin-top: 8px; }
+@media (min-width: 900px) { .iata { font-size: 48px; } }
+/* 일정 + 지도 두 칸은 화면이 넉넉할 때만 (세로로 세운 모니터·좁은 창은 한 칸: 지도가 위, 일정이 아래로 넓게) */
+@media (min-width: 1240px) {
+  .trip-grid { display: grid; grid-template-columns: minmax(400px, 520px) minmax(0, 1fr); gap: 28px; align-items: start; margin-top: 8px; }
   .trip-right { position: sticky; top: 24px; }
   .trip-right .map { height: calc(100dvh - 48px); min-height: 560px; margin-top: 12px; }
-  .iata { font-size: 48px; }
 }
+@media (min-width: 900px) and (max-width: 1239.98px) {
+  .trip-page .trip-right.only-desktop { display: none; }
+  .trip-page .trip-left .only-mobile { display: block; }
+  .trip-page .trip-left .only-mobile .map { height: min(52vh, 560px); }
+  .trip-page { max-width: 860px; }
+  /* 세로 모니터: 일정 머리줄(날씨·버튼)이 좁게 접히지 않게 */
+  .trip-page .plan-head { flex-wrap: wrap; }
+  .trip-page .plan-head .weather-note { flex: 1 1 100%; }
+}
+/* 편집 화면 지도도 같은 기준 */
+@media (min-width: 1000px) and (max-width: 1239.98px) { .edit-grid.has-map { grid-template-columns: 1fr !important; } .edit-map-col { position: static !important; } }
 
 /* ---------- 설정 등 ---------- */
 .kv { margin: 0 0 16px; display: flex; flex-direction: column; gap: 8px; }
@@ -1139,3 +1151,4 @@ details.add-fold { margin-top: 10px; } details.add-fold > summary { cursor: poin
 .trip-head { flex-wrap: wrap; }
 .guest-note { margin: 4px 0 8px; padding: 8px 12px; border-radius: 10px; background: #fff6e0; color: #6b5214; font-size: 13px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .trip-card .shared-tag { font-size: 11px; font-weight: 700; color: #1f6b45; background: #e8f5ee; border-radius: 6px; padding: 1px 6px; margin-left: 6px; }
+.plan-head { flex-wrap: wrap; } .plan-head .weather-note { flex: 1 1 220px; min-width: 0; }
