@@ -527,6 +527,7 @@ function stayTab(ctx) {
             ${s.pros ? html`<p class="pc pc-pro"><span>장점</span>${s.pros}</p>` : ''}
             ${s.cons ? html`<p class="pc pc-con"><span>단점</span>${s.cons}</p>` : ''}
             <div class="stay-links small">
+              <span class="muted">예약 사이트</span>
               ${s.url && !/google\.|goo\.gl/.test(s.url) ? html`<a href="${s.url}" target="_blank" rel="noopener">예약 페이지</a>` : ''}
               ${(() => {
                 // 이 숙소 이름 + 묵는 날짜(정한 밤)로 바로 검색되는 예약 사이트
@@ -538,11 +539,18 @@ function stayTab(ctx) {
               <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.name} ${dest?.name_en || dest?.name || ''}`)}" target="_blank" rel="noopener">구글 지도</a>
             </div>
             <div class="stay-actions">
-              <button type="button" class="btn btn-small ${s.picked ? '' : 'btn-primary'} js-pick">${s.picked ? '정한 것 취소' : sp.picked.length ? '여기서도 묵기' : '이걸로 정하기'}</button>
-              ${bookedStay.has(s.id) ? html`<a class="btn btn-small" href="#/trip/${ctx.trip.id}/plan?tab=book">예약 정보</a>` : s.picked ? html`<a class="btn btn-small btn-primary" href="#/trip/${ctx.trip.id}/plan?tab=book&stay=${s.id}">예약했어요</a>` : ''}
+              ${!s.picked ? html`<button type="button" class="btn btn-small btn-primary js-pick">${sp.picked.length ? '여기서도 묵기' : '이걸로 정하기'}</button>`
+                : bookedStay.has(s.id) ? html`<a class="btn btn-small" href="#/trip/${ctx.trip.id}/plan?tab=book">예약 정보</a>`
+                : html`<a class="btn btn-small btn-primary" href="#/trip/${ctx.trip.id}/plan?tab=book&stay=${s.id}">예약했어요</a>`}
               ${s.picked && s.lat != null ? html`<a class="btn btn-small" href="#/trip/${ctx.trip.id}/auto?sort=stay">주변 가볼 곳</a>` : ''}
-              <a class="link-btn" href="#/trip/${ctx.trip.id}/plan?tab=stay&edit=${s.id}">수정</a>
-              <button type="button" class="link-btn link-danger js-del">지우기</button>
+              <details class="menu more-menu">
+                <summary class="icon-btn icon-btn-sm" aria-label="더 보기">${icon('more', 20)}</summary>
+                <div class="menu-pop">
+                  ${s.picked ? html`<button type="button" class="js-pick">정한 것 취소</button>` : ''}
+                  <a href="#/trip/${ctx.trip.id}/plan?tab=stay&edit=${s.id}">가격·장단점 고치기</a>
+                  <button type="button" class="link-danger js-del">후보에서 지우기</button>
+                </div>
+              </details>
             </div>
           </div>
         </article>`)}

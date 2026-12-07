@@ -71,12 +71,12 @@ export default async function archive() {
   const trips = await store.listTrips();
   const body = html`
     <div class="page page-narrow">
-      <h1 class="h1">보관함</h1>
+      <h1 class="h1">서류 보관함</h1>
       <p class="lead">e티켓·숙소 바우처·보험 증서·여권 사본을 여행별로 모아 둬요. 계정에 올라가서 폰·PC 어디서나 보이고, 한 번 연 파일은 인터넷이 없어도 열려요.</p>
       ${trips.length ? trips.map((t) => docsSection(t)) : html`<div class="card empty-card"><b>여행이 없어요</b><a class="btn btn-primary btn-small" href="#/explore">여행 만들기</a></div>`}
     </div>`;
   return {
-    title: '보관함',
+    title: '서류 보관함',
     active: 'archive',
     body,
     mount(root) { trips.forEach((t) => mountDocs(root, t)); },

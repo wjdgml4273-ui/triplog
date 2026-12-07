@@ -54,7 +54,7 @@ export default async function auto({ params, query }) {
   const body = html`
     <div class="page page-wide-cards">
       ${tripNav(trip, 'home')}
-      <h1 class="display-sm" style="margin-top:0">가고 싶은 곳</h1>
+      <h1 class="display-sm" style="margin-top:0">일정 짜기 <span class="muted small" style="font-weight:500">가고 싶은 곳 ♥ → 자동으로</span></h1>
       <p class="lead">마음에 드는 곳에 ♥를 누르세요. 가까운 곳끼리 날짜를 나누고, 찜한 맛집은 식사 시간에, 야경은 저녁 뒤에 넣어 ${trip.nights ?? 3}박 ${days}일 일정을 짜 드려요.</p>
       ${keyOk ? html`
         <div class="auto-bar card">

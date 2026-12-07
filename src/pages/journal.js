@@ -12,7 +12,7 @@ export default async function journal() {
   }));
   const body = html`
     <div class="page page-narrow">
-      <h1 class="h1">기록</h1>
+      <h1 class="h1">여행 기록</h1>
       <p class="lead">다녀온 여행의 사진과 일기, 요약을 모아 봐요. 나중에 가족 앱으로 넓히면 함께 쓰는 일기가 여기에 생겨요.</p>
       ${trips.length ? html`<ul class="journal-list">
         ${trips.map((t, i) => html`
@@ -28,7 +28,7 @@ export default async function journal() {
       </ul>` : html`<div class="card empty-card"><b>여행이 없어요</b><a class="btn btn-primary btn-small" href="#/explore">여행 만들기</a></div>`}
     </div>`;
   return {
-    title: '기록',
+    title: '여행 기록',
     active: 'journal',
     body,
     mount(root) {

@@ -127,7 +127,7 @@ export default async function after({ params, query }) {
   const body = html`
     <div class="page page-wide-cards">
       ${tripNav(trip, 'after')}
-      <h1 class="display-sm" style="margin-top:0">다녀온 후</h1>
+      <h1 class="display-sm" style="margin-top:0">기록 <span class="muted small" style="font-weight:500">다녀온 뒤 사진·일기·평점</span></h1>
       <nav class="tabs" aria-label="다녀온 후 항목">
         ${TABS.map((t) => html`<a class="tab" href="#/trip/${trip.id}/after?tab=${t.key}" ${t.key === tab ? html`aria-current="page"` : ''}>${t.label}</a>`)}
       </nav>
@@ -135,7 +135,7 @@ export default async function after({ params, query }) {
     </div>`;
 
   return {
-    title: '다녀온 후',
+    title: '기록',
     active: 'trips',
     keepScroll: query.has('k'),
     body,

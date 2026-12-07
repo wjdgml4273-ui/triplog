@@ -139,8 +139,14 @@ export default async function trip({ params, query }) {
       ${tripNav(t, 'home')}
       <div class="trip-head">
         <h1 class="h1">${t.title}</h1>
-        ${guest ? '' : html`<button type="button" class="share-chip ${t.share_token ? 'on' : ''}" id="share-link">${icon('send', 16)}${t.share_token ? '링크 공유 중' : '링크로 보여 주기'}</button>`}
-        ${guest ? '' : html`<button type="button" class="share-chip ${t.visibility === 'family' ? 'on' : ''}" id="share-fam" aria-pressed="${t.visibility === 'family' ? 'true' : 'false'}">${icon('people', 16)}${t.visibility === 'family' ? '가족과 공유 중' : '가족과 공유'}</button>`}
+        ${guest ? '' : html`
+          <details class="menu share-menu">
+            <summary class="share-chip ${t.visibility === 'family' || t.share_token ? 'on' : ''}">${icon('send', 16)}${t.visibility === 'family' || t.share_token ? '공유 중' : '공유'}</summary>
+            <div class="menu-pop share-pop">
+              <button type="button" id="share-link"><b>🔗 링크로 보여 주기${t.share_token ? ' · 켜짐' : ''}</b><span>로그인 없이 링크만 열면 봐요 (보기 전용)</span></button>
+              <button type="button" id="share-fam"><b>👪 가족 계정과 공유${t.visibility === 'family' ? ' · 켜짐' : ''}</b><span>가족이 가입해서 같이 봐요 · 경비는 같이, 기록은 따로</span></button>
+            </div>
+          </details>`}
         <details class="menu" ${guest ? 'hidden' : ''}>
           <summary class="icon-btn" aria-label="여행 설정">${icon('more', 22)}</summary>
           <div class="menu-pop">
