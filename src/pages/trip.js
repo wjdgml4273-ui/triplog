@@ -139,6 +139,7 @@ export default async function trip({ params, query }) {
       ${tripNav(t, 'home')}
       <div class="trip-head">
         <h1 class="h1">${t.title}</h1>
+        ${guest ? '' : html`<button type="button" class="share-chip ${t.share_token ? 'on' : ''}" id="share-link">${icon('send', 16)}${t.share_token ? '링크 공유 중' : '링크로 보여 주기'}</button>`}
         ${guest ? '' : html`<button type="button" class="share-chip ${t.visibility === 'family' ? 'on' : ''}" id="share-fam" aria-pressed="${t.visibility === 'family' ? 'true' : 'false'}">${icon('people', 16)}${t.visibility === 'family' ? '가족과 공유 중' : '가족과 공유'}</button>`}
         <details class="menu" ${guest ? 'hidden' : ''}>
           <summary class="icon-btn" aria-label="여행 설정">${icon('more', 22)}</summary>
@@ -165,6 +166,34 @@ export default async function trip({ params, query }) {
     body,
     keepScroll: query.has('day'),
     mount(root, ctx) {
+      // 보기 전용 링크: 로그인 없이 이 여행을 볼 수 있는 주소
+      root.querySelector('#share-link')?.addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        let tok = t.share_token;
+        if (tok && confirm('이미 링크로 공유 중이에요.\n[확인] 링크 다시 보내기 · [취소] 다음 단계에서 링크 끄기 선택')) {
+          // 아래에서 보내기
+        } else if (tok) {
+          if (confirm('링크 공유를 끌까요? 보낸 링크로는 더 이상 안 보여요.')) {
+            await store.updateTrip(t.id, { share_token: null }).catch((err) => toast(err.message));
+            toast('링크 공유를 껐어요'); return ctx.rerender();
+          }
+          return;
+        }
+        if (!tok) {
+          btn.disabled = true;
+          tok = crypto.randomUUID();
+          try { await store.updateTrip(t.id, { share_token: tok }); }
+          catch (err) {
+            btn.disabled = false;
+            return toast(/share_token|column|schema/i.test(err.message) ? '먼저 Supabase에서 update-2026-12c.sql을 한 번 실행해야 해요.' : err.message);
+          }
+        }
+        const url = `${location.origin}/#/s/${tok}`;
+        const text = `${t.title} 일정이에요. 로그인 없이 바로 볼 수 있어요.\n${url}`;
+        if (navigator.share) await navigator.share({ title: t.title, text }).catch(() => {});
+        else { await navigator.clipboard?.writeText(url).catch(() => {}); toast('링크를 복사했어요. 카톡에 붙여 넣으세요.'); }
+        ctx.rerender();
+      });
       // 가족과 공유 켜기·끄기
       root.querySelector('#share-fam')?.addEventListener('click', async (e) => {
         const btn = e.currentTarget;

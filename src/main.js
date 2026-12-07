@@ -46,6 +46,11 @@ async function render(opts = {}) {
   const user = await store.auth.getUser();
   globalThis.__uid = user?.id || null; // 공유받은 여행 구분용
 
+  // 보기 전용 링크: 그 여행 화면들만
+  if (globalThis.__shareTrip) {
+    document.documentElement.classList.add('share-mode');
+    if (!path.startsWith(`/trip/${globalThis.__shareTrip}`)) return go(`/trip/${globalThis.__shareTrip}`, { replace: true });
+  }
   if (!user && path.startsWith('/join/')) sessionStorage.setItem('triplog:next', path); // 초대 링크: 로그인 뒤 다시 여기로
   if (!user && !path.startsWith('/login')) return go('/login', { replace: true });
   // 로그인 전에 가려던 곳(예: 가족 초대 링크)이 있으면 그리로

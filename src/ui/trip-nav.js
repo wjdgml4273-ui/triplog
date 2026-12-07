@@ -24,8 +24,9 @@ export function tripNav(trip, active) {
   ];
   return html`
     <div class="trip-nav-wrap">
-      <a class="crumb tn-crumb" href="${active === 'home' ? '#/trips' : `#/trip/${id}`}">${icon('back', 16, 2)}${active === 'home' ? '내 여행' : trip.title}</a>
-      ${isGuestTrip(trip) ? html`<p class="guest-note">${icon('people', 16)} 가족이 공유한 여행이에요 · <b>보기 전용</b> (경비·기록은 내 것으로 적을 수 있어요)</p>` : ''}
+      <a class="crumb tn-crumb" ${globalThis.__shareTrip && active === 'home' ? 'hidden' : ''} href="${active === 'home' ? '#/trips' : `#/trip/${id}`}">${icon('back', 16, 2)}${active === 'home' ? '내 여행' : trip.title}</a>
+      ${globalThis.__shareTrip ? html`<p class="guest-note">${icon('people', 16)} 공유 링크로 보는 중이에요 · <b>보기 전용</b></p>`
+        : isGuestTrip(trip) ? html`<p class="guest-note">${icon('people', 16)} 가족이 공유한 여행이에요 · <b>보기 전용</b> (경비·기록은 내 것으로 적을 수 있어요)</p>` : ''}
       <nav class="trip-nav" aria-label="여행 메뉴">
         ${items.map((x) => html`<a href="${x.href}" ${x.key === active ? html`aria-current="page"` : ''}>${icon(x.ico, 18, x.key === active ? 2.2 : 1.8)}<span>${x.label}</span></a>`)}
       </nav>

@@ -233,6 +233,21 @@ const localAdapter = {
 let adapter = localAdapter;
 
 export async function initStore() {
+  // 보기 전용 링크로 들어왔으면 로그인 없이 그 여행 하나만 (#/s/<토큰> 또는 이 탭에서 이미 연 링크)
+  const m = location.hash.match(/^#\/s\/([0-9a-f-]{36})/i);
+  const sv = MODE === 'supabase' ? await import('./share-view.js') : null;
+  if (sv && m) sv.setShareToken(m[1]);
+  if (sv && sv.shareToken()) {
+    try {
+      const snap = await sv.fetchShared(sv.shareToken());
+      adapter = sv.createSnapshotAdapter(snap);
+      globalThis.__shareTrip = snap.trip.id;
+      return;
+    } catch (e) {
+      sv.setShareToken(null);
+      globalThis.__shareError = e.message;
+    }
+  }
   if (MODE === 'supabase') {
     const [mod, off] = await Promise.all([import('./supabase.js'), import('./offline.js')]);
     adapter = off.withOffline(await mod.createSupabaseAdapter());

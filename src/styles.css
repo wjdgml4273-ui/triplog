@@ -1152,3 +1152,7 @@ details.add-fold { margin-top: 10px; } details.add-fold > summary { cursor: poin
 .guest-note { margin: 4px 0 8px; padding: 8px 12px; border-radius: 10px; background: #fff6e0; color: #6b5214; font-size: 13px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .trip-card .shared-tag { font-size: 11px; font-weight: 700; color: #1f6b45; background: #e8f5ee; border-radius: 6px; padding: 1px 6px; margin-left: 6px; }
 .plan-head { flex-wrap: wrap; } .plan-head .weather-note { flex: 1 1 220px; min-width: 0; }
+/* 보기 전용 링크: 앱 메뉴 없이 여행만 */
+.share-mode .side, .share-mode .tabbar { display: none !important; }
+.share-mode .shell { grid-template-columns: 1fr !important; }
+.share-mode body, .share-mode .main { padding-bottom: 0; }

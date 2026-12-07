@@ -11,6 +11,7 @@ export default async function login() {
         <img src="/icons/icon.svg" alt="" width="56" height="56">
         <h1 class="login-title">${APP_NAME}</h1>
         <p class="lead">어디로 갈지부터 다녀온 뒤 기록까지, 한곳에서 챙겨요.</p>
+        ${globalThis.__shareError ? html`<p class="invite-note">🔗 ${globalThis.__shareError}</p>` : ''}
         ${String(sessionStorage.getItem('triplog:next') || '').startsWith('/join/') ? html`<p class="invite-note">👨‍👩‍👧 가족 초대를 받았어요. 처음이면 아래에서 <b>이메일로 가입</b>하고, 이미 계정이 있으면 로그인하세요.</p>` : ''}
 
         ${local ? html`
