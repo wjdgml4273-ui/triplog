@@ -94,7 +94,7 @@ export default async function trip({ params, query }) {
         <a class="next-act" href="${nextStep.href}">
           <span><span class="muted small">다음 할 일</span><b>${nextStep.next}</b><span class="muted small">${nextStep.why}</span></span>
           ${icon('chevron', 20, 2)}
-        </a>` : html`<p class="muted small" style="margin:10px 0 0">준비가 다 됐어요. 출발하면 앱을 열자마자 오늘 일정이 나와요.</p>`}
+        </a>` : guest ? '' : html`<p class="muted small" style="margin:10px 0 0">준비가 다 됐어요. 출발하면 앱을 열자마자 오늘 일정이 나와요.</p>`}
       ${flightTimeMissing ? html`<a class="small strong" href="#/trip/${t.id}/plan?tab=flight&book=${bookedFlight.id}">예약한 항공편의 도착·출발 시각을 넣어 주세요 →</a>` : ''}
     </section>`;
 
