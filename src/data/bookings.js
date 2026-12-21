@@ -5,6 +5,7 @@
 //   3) 날짜·시간이 정해진 투어는 그날 일정에 '시간 고정'으로 넣을 수 있다
 import { store, saveDay } from './store.js';
 import { localToday, addDays } from '../ui/util.js';
+import { needKeyOf } from './booking-needs.js';
 
 export const BOOKING_KINDS = ['항공', '숙소', '투어·입장권', '보험', '교통·렌터카', '기타'];
 export const BOOKING_STATUS = ['예약함', '결제 완료', '취소'];
@@ -95,7 +96,13 @@ export async function putBookingInDay(trip, b) {
   const items = await store.getItinerary(trip.id);
   const stops = items.filter((i) => i.day === day && i.kind === 'stop');
   const same = stops.find((s) => s.title === b.title);
-  const next = same ? stops.map((s) => (s === same ? { ...s, ...bookingStop(b) } : s)) : [...stops, bookingStop(b)];
+  // 이름은 달라도 같은 곳(예: 일정엔 'VinWonders', 예약은 '빈원더스 입장권')이면 그 줄에 시간·'예약함'만 맞춘다
+  const key = same ? null : needKeyOf(b.title);
+  const twin = key ? stops.find((s) => needKeyOf(s.title) === key) : null;
+  const mark = (s) => ({ ...s, start_time: b.at_time, note: String(s.note || '').includes('예약함 · 시간 고정') ? s.note : [bookingStop(b).note, s.note].filter(Boolean).join(' · ') });
+  const next = same ? stops.map((s) => (s === same ? { ...s, ...bookingStop(b) } : s))
+    : twin ? stops.map((s) => (s === twin ? mark(s) : s))
+    : [...stops, bookingStop(b)];
   await saveDay(trip.id, day, next);
   return day;
 }

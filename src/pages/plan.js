@@ -12,7 +12,8 @@ import { haversineKm } from '../data/routes.js';
 import { hasMapsKey } from '../ui/gmap.js';
 import { stayPlan, stayNights, defaultRange } from '../data/stays.js';
 import { nearbyAirports, airportInfo, ensureTripAirport } from '../data/airports.js';
-import { parseFlightText, parseStayText, pdfToText, lookupFlight, looksLikeFlightNo } from '../data/ticket-parse.js';
+import { parseFlightText, parseStayText, parseTourText, pdfToText, lookupFlight, looksLikeFlightNo } from '../data/ticket-parse.js';
+import { bookingNeeds, needLinks, getSkipped, setSkipped } from '../data/booking-needs.js';
 import { BOOKING_KINDS, BOOKING_STATUS, listBookings, saveBooking, removeBooking, syncRefBooking, bookingDay, putBookingInDay } from '../data/bookings.js';
 
 const won = (n) => (n == null || n === '' ? '' : Number(n).toLocaleString('ko-KR'));
@@ -42,7 +43,7 @@ export default async function plan({ params, query }) {
     store.list('stays', trip.id),
     store.list('budgets', trip.id),
     tab === 'stay' ? store.list('places', trip.id) : [],
-    tab === 'stay' ? store.getItinerary(trip.id) : [],
+    tab === 'stay' || tab === 'book' ? store.getItinerary(trip.id) : [],
   ]);
   let bookings = ['book', 'stay', 'budget'].includes(tab) ? await listBookings(trip.id).catch(() => []) : [];
   // 이 기능 전에 예약 표시한 항공권도 예약 모음에 보이게
@@ -73,7 +74,8 @@ export default async function plan({ params, query }) {
     const LOCAL = { VN: 'VND', TH: 'THB', JP: 'JPY', PH: 'PHP', ID: 'IDR', TW: 'TWD', SG: 'SGD', MY: 'MYR', CN: 'CNY', HK: 'HKD', MO: 'MOP', US: 'USD', GU: 'USD', MP: 'USD', KR: 'KRW', LA: 'LAK', KH: 'USD' };
     planCostBy = pc.planCosts(items, { people, defaultUnit: LOCAL[dest?.country] || null, rates: fx?.rates, toKrw: fxm.toKrw });
   }
-  const ctx = { trip, dest, people, nights, flights, stays, budgets, query, origin, spots, bookings, destAp, apOptions, apWrong, apFar, planCostBy };
+  const needs = tab === 'book' ? bookingNeeds({ items, bookings, trip, skipped: getSkipped(trip.id) }) : [];
+  const ctx = { trip, dest, people, nights, flights, stays, budgets, query, origin, spots, bookings, destAp, apOptions, apWrong, apFar, planCostBy, needs };
 
   const body = html`
     <div class="page page-wide-cards">
@@ -833,12 +835,17 @@ function bookTab(ctx) {
     kind: '숙소', title: fromStay.name, price_krw: fromStay.price_krw ? fromStay.price_krw * stayNights(fromStay, nights).count : null,
     on_date: trip.start_date ? addDays(trip.start_date, stayNights(fromStay, nights).from - 1) : null, place_name: fromStay.name, lat: fromStay.lat, lng: fromStay.lng, url: fromStay.url, ref: `stay:${fromStay.id}`,
   } : null);
-  const v = (k) => pre?.[k] ?? '';
+  // '예약할 것'의 [예약했어요]로 들어오면 그 항목으로 채운 양식
+  const fromNeed = !pre && ctx.needs.find((n) => n.key === query.get('need'));
+  const pre2 = pre || (fromNeed ? { kind: fromNeed.kind, title: fromNeed.label, on_date: fromNeed.kind === '보험' ? trip.start_date : fromNeed.date, at_time: fromNeed.kind === '투어·입장권' ? fromNeed.time : null, status: '결제 완료' } : null);
+  const v = (k) => pre2?.[k] ?? '';
   const live = bookings.filter((b) => b.status !== '취소');
   const total = live.reduce((a, b) => a + (b.price_krw || 0), 0);
   const paid = live.filter((b) => b.status === '결제 완료').reduce((a, b) => a + (b.price_krw || 0), 0);
   const missing = ['항공', '숙소', '보험'].filter((k) => !live.some((b) => b.kind === k));
   return html`
+    ${editing || fromStay || fromNeed ? '' : needsCard(ctx)}
+    ${editing || fromStay || fromNeed ? '' : tourSmartCard()}
     <section class="card">
       <div class="row-between"><h2 class="h3" style="margin:0">예약 ${live.length}건</h2>${total ? html`<span class="small muted">합계 <b class="num" style="color:var(--ink)">${man(total)}</b> · 결제 완료 ${man(paid)}</span>` : ''}</div>
       ${missing.length ? html`<p class="small muted" style="margin:6px 0 0">아직 없는 예약: ${missing.join(' · ')}</p>` : ''}
@@ -863,30 +870,33 @@ function bookTab(ctx) {
       <p class="hint">예약을 넣으면 준비 > 할 일의 해당 항목이 체크되고, 결제 완료는 경비에 미리 쓴 돈으로 들어가요. e티켓·바우처 파일은 <a href="#/trip/${trip.id}/prep?tab=docs">예약 서류</a>에 올려 두세요.</p>
     </section>
 
-    ${editing || fromStay ? '' : html`<details class="card fold"><summary><span class="h3">${icon('plus', 18, 2)} 투어·보험·렌터카 예약 넣기</span></summary>`}
-    <form id="book-form" class="${editing || fromStay ? 'card ' : ''}grid-form grid-form-wide" ${editing ? html`data-edit="${editing.id}"` : ''} data-ref="${pre?.ref || editing?.ref || ''}">
-      <h2 class="h3 span-all" style="margin:0">${editing ? '예약 수정' : fromStay ? `${fromStay.name} 예약 넣기` : '예약 넣기'}</h2>
+    ${editing || fromStay || fromNeed ? '' : html`<details class="card fold"><summary><span class="h3">${icon('plus', 18, 2)} 투어·보험·렌터카 직접 넣기</span></summary>`}
+    <form id="book-form" class="${editing || fromStay || fromNeed ? 'card ' : ''}grid-form grid-form-wide" ${editing ? html`data-edit="${editing.id}"` : ''} data-ref="${pre2?.ref || editing?.ref || ''}">
+      <h2 class="h3 span-all" style="margin:0">${editing ? '예약 수정' : fromStay ? `${fromStay.name} 예약 넣기` : fromNeed ? `${fromNeed.label} 예약 넣기` : '예약 넣기'}</h2>
+      ${fromNeed ? html`<p class="hint span-all" style="margin:0">예약 확인 메일이 있으면 위의 [예약 확인 메일로 넣기]에 붙여 넣는 게 더 빨라요.</p>` : ''}
       <label class="field"><span class="field-label">종류</span><select class="input input-sm" name="kind">${BOOKING_KINDS.map((k) => html`<option ${k === (v('kind') || '투어·입장권') ? 'selected' : ''}>${k}</option>`)}</select></label>
       <label class="field"><span class="field-label">이름</span><input class="input input-sm" name="title" required value="${v('title')}" placeholder="예: 빈원더스 입장권, 여행자 보험"></label>
       <label class="field"><span class="field-label">상태</span><select class="input input-sm" name="status">${BOOKING_STATUS.map((k) => html`<option ${k === (v('status') || '예약함') ? 'selected' : ''}>${k}</option>`)}</select></label>
       <label class="field"><span class="field-label">날짜</span><input class="input input-sm" type="date" name="on_date" value="${v('on_date')}"></label>
       <label class="field"><span class="field-label">시간 (정해진 경우)</span><input class="input input-sm" type="time" name="at_time" value="${v('at_time')}"></label>
-      <label class="field"><span class="field-label">가격 (원, 총액)</span><input class="input input-sm js-money" name="price" inputmode="numeric" value="${won(pre?.price_krw)}"></label>
+      <label class="field"><span class="field-label">가격 (원, 총액)</span><input class="input input-sm js-money" name="price" inputmode="numeric" value="${won(pre2?.price_krw)}"></label>
       <label class="field"><span class="field-label">예약 번호</span><input class="input input-sm" name="confirmation" value="${v('confirmation')}"></label>
       <label class="field"><span class="field-label">장소 (투어 집결지 등)</span><input class="input input-sm" name="place_name" value="${v('place_name')}" placeholder="이름으로 위치를 찾아요"></label>
       <label class="field"><span class="field-label">예약 페이지 링크</span><input class="input input-sm" name="url" type="url" value="${v('url')}" placeholder="https://"></label>
       <div class="span-all add-actions">
         <button class="btn btn-primary btn-small" type="submit">${editing ? '저장' : html`${icon('plus', 18, 2)}넣기`}</button>
-        ${editing || fromStay ? html`<a class="btn btn-small" href="#/trip/${trip.id}/plan?tab=book">취소</a>` : ''}
+        ${editing || fromStay || fromNeed ? html`<a class="btn btn-small" href="#/trip/${trip.id}/plan?tab=book">취소</a>` : ''}
       </div>
     </form>
-    ${editing || fromStay ? '' : html`</details>`}`;
+    ${editing || fromStay || fromNeed ? '' : html`</details>`}`;
 }
 
 function mountBook(root, ctx, reload) {
   const { trip, bookings, dest } = ctx;
   const form = root.querySelector('#book-form');
-  if (ctx.query.get('edit') || ctx.query.get('stay')) form.scrollIntoView({ block: 'center' });
+  if (ctx.query.get('edit') || ctx.query.get('stay') || ctx.query.get('need')) form.scrollIntoView({ block: 'center' });
+  mountNeeds(root, ctx, reload);
+  mountTourSmart(root, ctx, reload);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = form.querySelector('button[type=submit]');
@@ -907,8 +917,9 @@ function mountBook(root, ctx, reload) {
     try {
       const b = await saveBooking(trip.id, row, old?.id || null);
       const day = bookingDay(trip, b);
-      if (day && !['항공', '숙소'].includes(b.kind) && confirm(`${day}일차 일정에 ${b.at_time} “${b.title}”을(를) 시간 고정으로 넣을까요?`)) await putBookingInDay(trip, b);
-      toast(old ? '저장했어요' : '예약을 넣었어요');
+      // 시간이 정해진 투어는 그날 일정에 바로 넣는다 (같은 장소가 있으면 그 줄에 '예약함'만 표시)
+      const put = day && !['항공', '숙소'].includes(b.kind) && (!old || old.on_date !== b.on_date || old.at_time !== b.at_time) ? await putBookingInDay(trip, b).catch(() => null) : null;
+      toast(put ? `${old ? '저장했어요' : '예약을 넣었어요'} · ${put}일차 일정에도 넣었어요` : old ? '저장했어요' : '예약을 넣었어요');
       go(`/trip/${trip.id}/plan?tab=book&k=${Date.now()}`, { replace: true });
     } catch (err) {
       toast(friendlyError(err, '예약을 저장하지 못했어요. 잠시 뒤 다시 해 주세요.'));
@@ -926,6 +937,141 @@ function mountBook(root, ctx, reload) {
       const day = await putBookingInDay(trip, b);
       toast(`${day}일차 일정에 넣었어요`);
     });
+  });
+}
+
+/* ---------------- 예약할 것 (일정 보고 찾기) ---------------- */
+
+const NEED_TAG = { done: ['tag-best', '예약함'], todo: ['tag-ok', '예약하셨나요?'], skip: ['tag-off', '필요 없음'] };
+
+function needsCard(ctx) {
+  const { trip, needs } = ctx;
+  if (!needs.length) return '';
+  const todo = needs.filter((n) => n.state === 'todo');
+  const done = needs.filter((n) => n.state === 'done');
+  const head = todo.length ? `아직 확인 안 한 예약 ${todo.length}개` : '예약할 것을 모두 확인했어요';
+  return html`
+    <section class="card ${todo.length ? 'card-accent' : ''}" id="needs-card">
+      <div class="row-between"><h2 class="h3" style="margin:0">${head}</h2><span class="small muted">예약함 ${done.length} / ${needs.length}</span></div>
+      <p class="small muted" style="margin:4px 0 0">항공·숙소 말고, 일정에 들어간 곳 중 미리 예약하면 좋은 것을 찾았어요. 예약했으면 [예약했어요]나 위의 메일 붙여넣기로 넣어 주세요.</p>
+      <ul class="need-list">${needs.map((n) => {
+        const [cls, label] = NEED_TAG[n.state];
+        const when = n.day ? `${n.day}일차${n.time ? ` ${n.time}` : ''} 일정` : n.always ? '여행 전에' : '';
+        return html`
+        <li class="need-item is-${n.state}" data-key="${n.key}">
+          <div class="row-between"><b>${n.label}</b><span class="${cls} tag-xs">${label}</span></div>
+          <div class="small muted">${[when, n.optional ? '선택' : ''].filter(Boolean).join(' · ')}${n.bookings.length ? html` · ${n.bookings.map((b) => `${b.title}${b.price_krw ? ` ${won(b.price_krw)}원` : ''}`).join(', ')}` : ''}</div>
+          ${n.state === 'done' ? '' : html`
+          <div class="small" style="margin-top:4px"><b>추천 예약 방법</b> ${n.where}</div>
+          <div class="small"><b>금액</b> ${n.price}</div>
+          ${n.tip ? html`<div class="small muted">${n.tip}</div>` : ''}
+          <div class="row-gap" style="margin-top:6px">
+            ${n.state === 'todo' ? html`<a class="btn btn-primary btn-small" href="#/trip/${trip.id}/plan?tab=book&need=${n.key}">예약했어요</a>` : ''}
+            ${needLinks(n).map((l) => html`<a class="link-btn small" href="${l.url}" target="_blank" rel="noopener">${l.name}에서 찾기</a>`)}
+            ${n.state === 'todo' ? html`<button type="button" class="link-btn small js-skip">필요 없어요</button>` : html`<button type="button" class="link-btn small js-unskip">다시 보기</button>`}
+          </div>`}
+        </li>`;
+      })}</ul>
+      <p class="hint">금액은 2026년 12월에 찾아본 값이라 바뀔 수 있어요. 예약하기 전에 예약처에서 날짜를 넣고 확인해 주세요. 동(VND)은 약 1,000,000동 = 5.1만 원으로 어림했어요.</p>
+    </section>`;
+}
+
+function mountNeeds(root, ctx, reload) {
+  root.querySelectorAll('.need-item').forEach((li) => {
+    const key = li.dataset.key;
+    li.querySelector('.js-skip')?.addEventListener('click', () => { setSkipped(ctx.trip.id, key, true); reload(); });
+    li.querySelector('.js-unskip')?.addEventListener('click', () => { setSkipped(ctx.trip.id, key, false); reload(); });
+  });
+}
+
+// 투어·보험·렌터카 예약 확인 메일 → 미리보기 → 이대로 넣기 (예약 모음 + 경비 + 그날 일정)
+function tourSmartCard() {
+  return html`
+    <details class="card fold" id="tour-smart">
+      <summary><span class="h3">예약 확인 메일로 넣기 (투어·입장권·보험·렌터카)</span></summary>
+      <p class="small muted" style="margin:0 0 8px">와그·클룩·KKday·마이리얼트립·보험사 등에서 받은 확인 메일 내용을 붙여 넣거나 바우처 PDF를 올리면, 이름·날짜·시간·예약번호·금액을 알아서 채워요. 시간이 정해진 투어는 그날 일정에도 들어가요.</p>
+      <form id="ts-form">
+        <textarea class="input smart-input" name="t" rows="3" placeholder="예약 확인 메일 내용 붙여넣기"></textarea>
+        <div class="row-gap" style="margin-top:6px">
+          <button class="btn btn-primary btn-small" type="submit">읽어 오기</button>
+          <label class="btn btn-small">${icon('doc', 18)}바우처 PDF<input type="file" accept="application/pdf" hidden id="ts-pdf"></label>
+          <span class="muted small" id="ts-file"></span>
+        </div>
+      </form>
+      <div id="ts-res"></div>
+    </details>`;
+}
+
+function mountTourSmart(root, ctx) {
+  const form = root.querySelector('#ts-form');
+  if (!form) return;
+  const { trip, dest } = ctx;
+  const res = root.querySelector('#ts-res');
+  const pdfIn = root.querySelector('#ts-pdf');
+  let pdfFile = null;
+  pdfIn.addEventListener('change', () => {
+    pdfFile = pdfIn.files[0] || null;
+    root.querySelector('#ts-file').textContent = pdfFile ? pdfFile.name : '';
+    if (pdfFile) form.requestSubmit();
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = new FormData(form).get('t').trim();
+    if (!text && !pdfFile) return toast('예약 확인 메일 내용을 넣어 주세요');
+    res.innerHTML = '<p class="muted small">읽는 중…</p>';
+    try {
+      const body = pdfFile ? `${await pdfToText(pdfFile)}\n${text}` : text;
+      const r = parseTourText(body, { yearHint: Number((trip.start_date || localToday()).slice(0, 4)) });
+      if (!r.found) { res.innerHTML = String(html`<p class="small warn">예약 정보를 찾지 못했어요. 메일 전체를 복사해 붙여 넣거나, 아래 [직접 넣기]를 써 주세요.</p>`); return; }
+      const outside = trip.start_date && r.onDate && r.kind !== '보험' && (r.onDate < trip.start_date || r.onDate > addDays(trip.start_date, ctx.nights));
+      res.innerHTML = String(html`
+        <div class="smart-prev">
+          <div class="grid-form">
+            <label class="field"><span class="field-label">종류</span><select class="input input-sm" id="ts-kind">${BOOKING_KINDS.filter((k) => !['항공', '숙소'].includes(k)).map((k) => html`<option ${k === r.kind ? 'selected' : ''}>${k}</option>`)}</select></label>
+            <label class="field"><span class="field-label">이름</span><input class="input input-sm" id="ts-title" value="${r.title || ''}"></label>
+            <label class="field"><span class="field-label">${r.kind === '보험' ? '보험 시작일' : '이용 날짜'}</span><input class="input input-sm" type="date" id="ts-date" value="${r.onDate || ''}"></label>
+            <label class="field"><span class="field-label">시간${r.kind === '보험' ? ' (없으면 비워 두기)' : ''}</span><input class="input input-sm" type="time" id="ts-time" value="${r.atTime || ''}"></label>
+            <label class="field"><span class="field-label">결제 금액 (원)${r.price_krw ? '' : r.price_foreign ? ` · 메일엔 ${r.price_foreign}` : ' · 직접 넣어 주세요'}</span><input class="input input-sm" id="ts-price" inputmode="numeric" value="${r.price_krw ? won(r.price_krw) : ''}"></label>
+            <label class="field"><span class="field-label">예약 번호</span><input class="input input-sm" id="ts-conf" value="${r.confirmation || ''}"></label>
+            <label class="field"><span class="field-label">장소 (집결지 등)</span><input class="input input-sm" id="ts-place" value="${r.place || ''}"></label>
+          </div>
+          ${outside ? html`<p class="small warn">이용 날짜가 여행 날짜 밖이에요. 날짜를 확인해 주세요.</p>` : ''}
+          <p class="small muted" style="margin:6px 0 0">${[r.provider && `${r.provider} 예약`, r.endDate && `보험 기간 ~ ${fmtShort(r.endDate)}`].filter(Boolean).join(' · ')}</p>
+          <div class="row-gap" style="margin-top:8px"><button type="button" class="btn btn-primary btn-small" id="ts-ok">이대로 넣기</button><span class="muted small">틀린 칸은 여기서 바로 고치면 돼요</span></div>
+        </div>`);
+      root.querySelector('#ts-ok').addEventListener('click', async (ev) => {
+        const btn = ev.currentTarget;
+        const val = (id) => root.querySelector(id).value.trim();
+        const title = val('#ts-title');
+        if (!title) return toast('이름을 넣어 주세요');
+        btn.disabled = true;
+        const price = num(val('#ts-price'));
+        const row = {
+          kind: val('#ts-kind'), title, status: price ? '결제 완료' : '예약함',
+          on_date: val('#ts-date') || null, at_time: val('#ts-time') || null, price_krw: price,
+          confirmation: val('#ts-conf') || null, place_name: val('#ts-place') || null, url: null, ref: null,
+        };
+        if (row.place_name && hasMapsKey()) {
+          const near = dest?.lat != null ? { lat: dest.lat, lng: dest.lng } : null;
+          const [h] = await textSearch(`${row.place_name} ${dest?.name_en || dest?.name || ''}`, { near, max: 1 }).catch(() => []);
+          if (h) Object.assign(row, { lat: h.lat, lng: h.lng, url: h.url || null });
+        }
+        try {
+          const b = await saveBooking(trip.id, row);
+          const day = bookingDay(trip, b) && !['항공', '숙소', '보험'].includes(b.kind) ? await putBookingInDay(trip, b).catch(() => null) : null;
+          toast(day ? `예약을 넣었어요 · ${day}일차 일정에도 넣었어요` : '예약을 넣었어요');
+          go(`/trip/${trip.id}/plan?tab=book&k=${Date.now()}`, { replace: true });
+        } catch (err) {
+          toast(friendlyError(err, '예약을 저장하지 못했어요. 잠시 뒤 다시 해 주세요.'));
+          btn.disabled = false;
+        }
+      });
+    } catch (err) {
+      res.innerHTML = String(html`<p class="small warn">${friendlyError(err, '읽지 못했어요. 메일 내용을 붙여 넣어 주세요.')}</p>`);
+    } finally {
+      pdfFile = null;
+      pdfIn.value = '';
+    }
   });
 }
 

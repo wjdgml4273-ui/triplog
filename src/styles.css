@@ -779,6 +779,10 @@ button[disabled] { opacity: 0.6; }
 .book-list { list-style: none; margin: 12px 0 0; padding: 0; }
 .book-list li { display: grid; grid-template-columns: 84px 1fr; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); align-items: start; }
 .book-list li.is-off { opacity: 0.55; }
+.need-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.need-list li { padding: 10px 0; border-top: 1px solid var(--line); display: grid; gap: 2px; }
+.need-list li.is-done, .need-list li.is-skip { opacity: 0.7; }
+.need-list .row-gap { flex-wrap: wrap; }
 .book-kind { font-size: 12px; font-weight: 700; color: var(--sea); background: var(--sea-tint); border-radius: 8px; padding: 4px 8px; text-align: center; white-space: nowrap; }
 .book-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .book-main b { overflow-wrap: anywhere; }

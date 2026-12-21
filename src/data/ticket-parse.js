@@ -178,3 +178,76 @@ export function parseStayText(raw, { yearHint = new Date().getFullYear() } = {})
   const nights = checkIn && checkOut ? Math.round((new Date(checkOut) - new Date(checkIn)) / 864e5) : null;
   return { found: !!(name || (checkIn && checkOut)), name, checkIn, checkOut, nights, confirmation: conf, total_krw: total };
 }
+
+// 투어·입장권·보험·렌터카 예약 확인 메일(와그·클룩·KKday·마이리얼트립·트립닷컴·보험사 등)에서
+//   종류, 상품 이름, 이용 날짜·시간, 예약번호, 결제 금액, 집결지 찾기 (규칙으로만, AI 없음)
+const INS_WORD = /(보험|insurance|피보험자|보험\s*기간|보험료|증권\s*번호|policy\s*(?:no|number))/i;
+const CAR_WORD = /(렌터카|렌트카|rent\s?a\s?car|car\s?rental|차량\s*대여|공항\s*(?:픽업|샌딩)\s*(?:차량|서비스)|airport\s*transfer)/i;
+const TITLE_FIELD = /(?:상품\s*명|상품\s*이름|투어\s*명|티켓\s*명|activity(?:\s*name)?|product(?:\s*name)?|tour(?:\s*name)?|ticket(?:\s*name)?|보험\s*상품|플랜|plan\s*name|패키지\s*명|옵션\s*명|package)\s*[:：]\s*(.+)/i;
+const USE_DATE = /(이용\s*일|사용\s*일|방문\s*일|투어\s*(?:날짜|일)|출발\s*일|예약\s*일자|선택\s*날짜|activity\s*date|date\s*of\s*(?:use|visit|activity)|travel\s*date|participation\s*date|tour\s*date|보험\s*기간|보장\s*기간|insurance\s*period|coverage\s*period|pick[\s-]?up\s*date|대여\s*일|인수\s*일)/i;
+const TIME_NEAR = /(픽업\s*시간|집결\s*시간|미팅\s*시간|출발\s*시간|시작\s*시간|이용\s*시간|입장\s*시간|공연\s*시간|투어\s*시간|pick[\s-]?up\s*time|meeting\s*time|start\s*time|departure\s*time|session|시간)/i;
+const PLACE_FIELD = /(?:집결\s*(?:지|장소)|미팅\s*(?:포인트|장소)|픽업\s*(?:장소|위치|호텔)|만나는\s*곳|장소|주소|meeting\s*point|pick[\s-]?up\s*(?:point|location|place)|location|venue|address)\s*[:：]\s*(.+)/i;
+const PROVIDERS = [
+  [/waug|와그/i, '와그'], [/klook|클룩/i, '클룩'], [/kkday|케이케이데이/i, 'KKday'], [/myrealtrip|마이리얼트립/i, '마이리얼트립'],
+  [/trip\.com|트립닷컴/i, '트립닷컴'], [/getyourguide/i, 'GetYourGuide'], [/viator/i, 'Viator'], [/agoda|아고다/i, '아고다'],
+  [/삼성화재/, '삼성화재'], [/db\s*손해보험|db손보/i, 'DB손해보험'], [/현대해상/, '현대해상'], [/kb\s*손해보험/i, 'KB손해보험'],
+  [/메리츠/, '메리츠화재'], [/한화손해보험/, '한화손해보험'], [/캐롯/, '캐롯손해보험'], [/마이뱅크/, '마이뱅크'],
+];
+const NOT_TITLE = /(예약|확정|확인|감사|안내|booking|confirm|reservation|receipt|영수증|결제|금액|price|total|날짜|date|번호|number|이메일|email|http|고객|customer|안녕하세요|hello|dear)/i;
+
+export function parseTourText(raw, { yearHint = new Date().getFullYear() } = {}) {
+  const text = String(raw || '').replace(/\u00a0/g, ' ');
+  const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const kind = INS_WORD.test(text) ? '보험' : CAR_WORD.test(text) ? '교통·렌터카' : '투어·입장권';
+  const provider = PROVIDERS.find(([re]) => re.test(text))?.[1] || null;
+
+  // 이름: "상품명: ○○" 칸 → 없으면 메일에서 길이가 적당하고 안내 문구가 아닌 첫 줄
+  let title = (text.match(TITLE_FIELD) || [])[1]?.trim() || null;
+  if (!title) {
+    // 제목 줄에 붙는 '예약 확정' 같은 말은 떼고, '칸: 값' 모양 줄은 건너뛴다
+    const clean = (l) => l.replace(/\b(booking|reservation|order)?\s*(confirmed|confirmation|is confirmed)\b|\bbooking\b|예약(?:이)?\s*(?:확정|완료)(?:되었습니다)?|가입\s*완료|확정되었습니다|안내/gi, ' ').replace(/\s{2,}/g, ' ').replace(/^[\s\-–|·]+|[\s\-–|·]+$/g, '');
+    title = lines.filter((l) => !/[:：]/.test(l)).map(clean).find((l) => l.length >= 4 && l.length <= 80 && !NOT_TITLE.test(l) && /[A-Za-z가-힣]/.test(l) && !/^[\d\s:./,-]+$/.test(l)
+      && !PROVIDERS.some(([re]) => re.test(l) && l.replace(re, '').trim().length < 3)) || null;
+  }
+  if (title) title = title.replace(/\s{2,}/g, ' ').replace(/^\[.*?\]\s*/, '').slice(0, 80).trim() || null;
+  if (!title && kind === '보험') title = '여행자 보험';
+
+  // 날짜: 이용일 칸 근처 → 없으면 메일의 가장 늦은 날짜 (결제일보다 이용일이 보통 뒤라서)
+  const dates = findDates(text, yearHint);
+  let onDate = null, endDate = null;
+  const m = USE_DATE.exec(text);
+  if (m) {
+    const after = dates.filter((d) => d.at >= m.index && d.at - m.index < 120);
+    onDate = after[0]?.iso || null;
+    if (kind === '보험' && after[1]) endDate = after[1].iso;
+  }
+  if (!onDate && dates.length) onDate = [...new Set(dates.map((d) => d.iso))].sort().slice(-1)[0];
+
+  // 시간: '픽업 시간' 같은 말 근처의 HH:MM, 없으면 메일의 첫 HH:MM (보험은 시간 없음)
+  let atTime = null;
+  if (kind !== '보험') {
+    const tm = TIME_NEAR.exec(text);
+    const all = [...text.matchAll(/\b([01]?\d|2[0-3])\s*[:시]\s*([0-5]\d)\s*(분)?\s*(AM|PM|오전|오후)?/gi)].map((x) => {
+      let h = Number(x[1]);
+      const ap = (x[4] || '').toUpperCase();
+      if ((ap === 'PM' || ap === '오후') && h < 12) h += 12;
+      if ((ap === 'AM' || ap === '오전') && h === 12) h = 0;
+      return { t: `${String(h).padStart(2, '0')}:${x[2]}`, at: x.index };
+    });
+    const pre = (i) => text.slice(Math.max(0, i - 6), i);
+    const near = tm ? all.find((x) => x.at >= tm.index && x.at - tm.index < 60) : null;
+    atTime = near?.t || all.find((x) => !/(결제|주문|발송|sent|paid)/i.test(text.slice(Math.max(0, x.at - 30), x.at)) && !/\d$/.test(pre(x.at)))?.t || null;
+  }
+
+  const conf = (text.match(/(?:예약\s*번호|주문\s*번호|예약\s*코드|확인\s*번호|증권\s*번호|가입\s*번호|바우처\s*번호|booking\s*(?:id|number|no\.?|reference|ref\.?|code)|order\s*(?:id|number|no\.?)|confirmation\s*(?:number|no\.?|code|#)|reservation\s*(?:id|number|no\.?|code)|voucher\s*(?:no\.?|number|code)|policy\s*(?:no\.?|number))\s*[:#]?\s*([A-Z0-9][A-Z0-9\-]{3,24})/i) || [])[1]?.replace(/-+$/, '') || null;
+
+  // 금액: 원화가 있으면 원화, 없으면 동(VND)·달러는 그대로 적어 두고 원화 칸은 비워 둔다
+  const krw = text.match(/(?:총\s*(?:결제\s*)?(?:금액|요금|액)|결제\s*(?:금액|완료\s*금액|하신\s*금액)|최종\s*결제|합계|보험료|total(?:\s*(?:price|amount|charge|paid))?|amount\s*paid|order\s*total)\s*[:]?\s*(?:KRW|₩|원)?\s*([\d,]{3,})\s*(?:원|KRW)/i)
+    || text.match(/(?:KRW|₩)\s*([\d,]{3,})/) || text.match(/([\d,]{4,})\s*원/);
+  const price = krw ? Number(krw[1].replace(/,/g, '')) : null;
+  const foreign = price ? null : (text.match(/((?:VND|₫|USD|US\$|\$)\s*[\d,.]+|[\d,.]{4,}\s*(?:VND|₫|동|USD))/i) || [])[1] || null;
+
+  const place = (text.match(PLACE_FIELD) || [])[1]?.trim().slice(0, 80) || null;
+  const found = !!(title && (onDate || conf || price));
+  return { found, kind, provider, title, onDate, endDate, atTime, confirmation: conf, price_krw: price, price_foreign: foreign, place };
+}
