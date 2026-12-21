@@ -1,7 +1,7 @@
 // 3 계획: 항공권 가격 기록 · 숙소 후보 비교 · 예산
 import { isGuestTrip } from '../data/store.js';
 import { tripNav } from '../ui/trip-nav.js';
-import { html, fmtShort, addDays, toast, localToday } from '../ui/util.js';
+import { html, fmtShort, addDays, toast, localToday, friendlyError } from '../ui/util.js';
 import { icon } from '../ui/icons.js';
 import { store, catalog, tripDest } from '../data/store.js';
 import { mountLineChart } from '../ui/chart.js';
@@ -342,7 +342,7 @@ function mountSmart(root, ctx, reload) {
           if (items.length && confirm('비행기 시간에 맞춰 첫날·마지막 날 일정을 다시 짤까요?')) return go(`/trip/${trip.id}/auto`);
           reload();
         } catch (err) {
-          toast(/column|schema/i.test(err.message) ? '항공편 저장 칸이 아직 없어요. update-2026-12.sql을 실행해 주세요.' : err.message);
+          toast(friendlyError(err, '항공편을 저장하지 못했어요. 잠시 뒤 다시 해 주세요.'));
           ev.currentTarget.disabled = false;
         }
       });
@@ -667,7 +667,7 @@ function mountStaySmart(root, ctx, reload) {
           if (items.length && confirm('숙소에 맞춰 일정을 다시 짤까요?')) return go(`/trip/${trip.id}/auto`);
           reload();
         } catch (err) {
-          toast(/column|schema/i.test(err.message) ? '숙소 저장 칸이 아직 없어요. update-2026-12b.sql을 실행해 주세요.' : err.message);
+          toast(friendlyError(err, '숙소 예약을 저장하지 못했어요. 잠시 뒤 다시 해 주세요.'));
           btn.disabled = false;
         }
       });
@@ -789,7 +789,7 @@ function mountStay(root, ctx, reload) {
         // 몇 박째 칸이 아직 DB에 없으면(업데이트 SQL 전) 정하기만
         if (!/night_|column|schema/i.test(err.message)) throw err;
         await store.patch('stays', id, { picked: !row.picked });
-        toast('숙소별 몇 박째 설정은 SQL 업데이트 후에 쓸 수 있어요');
+        console.warn('[Trip Log] stays.night_from 칸 없음 (update-2026-12b.sql 필요)');
       }
       if (!row.picked) {
         // 비상 카드의 숙소 칸이 비어 있으면 채워 둔다
@@ -806,7 +806,7 @@ function mountStay(root, ctx, reload) {
       let f = Number(from.value), t = Number(to.value);
       if (t < f) [f, t] = [t, f];
       try { await store.patch('stays', id, { night_from: f, night_to: t }); }
-      catch (err) { return toast(/night_|column|schema/i.test(err.message) ? '먼저 Supabase에서 update-2026-12b.sql을 실행해 주세요' : err.message); }
+      catch (err) { return toast(friendlyError(err, '묵는 날짜를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.')); }
       reload();
     };
     from?.addEventListener('change', saveRange);
@@ -911,7 +911,7 @@ function mountBook(root, ctx, reload) {
       toast(old ? '저장했어요' : '예약을 넣었어요');
       go(`/trip/${trip.id}/plan?tab=book&k=${Date.now()}`, { replace: true });
     } catch (err) {
-      toast(/relation|column|schema/i.test(err.message) ? '예약 저장 칸이 아직 없어요. 마지막에 안내드리는 SQL을 실행하면 돼요.' : err.message);
+      toast(friendlyError(err, '예약을 저장하지 못했어요. 잠시 뒤 다시 해 주세요.'));
       btn.disabled = false;
     }
   });

@@ -3,6 +3,21 @@ import { APP_NAME, MODE } from '../config.js';
 import { store } from '../data/store.js';
 import { go } from '../router.js';
 
+// 로그인·가입 오류를 한국어로
+function authMessage(err) {
+  const m = String(err?.message || '');
+  if (/[가-힣]/.test(m)) return m; // 앱이 직접 만든 한국어 안내는 그대로
+  if (/Invalid login/i.test(m)) return '이메일이나 비밀번호가 맞지 않아요';
+  if (/already registered|already been registered|exists/i.test(m)) return '이미 가입한 이메일이에요. 로그인해 주세요.';
+  if (/not confirmed/i.test(m)) return '메일함에서 가입 확인 메일의 링크를 먼저 눌러 주세요.';
+  if (/at least|weak|short/i.test(m)) return '비밀번호는 6자 이상으로 해 주세요.';
+  if (/invalid.*email|email.*invalid/i.test(m)) return '이메일 주소를 다시 확인해 주세요.';
+  if (/rate limit|too many|security purposes/i.test(m)) return '시도가 너무 많아요. 잠시 뒤 다시 해 주세요.';
+  if (/fetch|network/i.test(m)) return '인터넷 연결을 확인하고 다시 해 주세요.';
+  console.warn('[Trip Log] 로그인', m);
+  return '로그인하지 못했어요. 잠시 뒤 다시 해 주세요.';
+}
+
 export default async function login() {
   const local = MODE === 'local';
   const body = html`
@@ -12,7 +27,7 @@ export default async function login() {
         <h1 class="login-title">${APP_NAME}</h1>
         <p class="lead">어디로 갈지부터 다녀온 뒤 기록까지, 한곳에서 챙겨요.</p>
         ${globalThis.__shareError ? html`<p class="invite-note">🔗 ${globalThis.__shareError}</p>` : ''}
-        ${String(sessionStorage.getItem('triplog:next') || '').startsWith('/join/') ? html`<p class="invite-note">👨‍👩‍👧 가족 초대를 받았어요. 처음이면 아래에서 <b>이메일로 가입</b>하고, 이미 계정이 있으면 로그인하세요.</p>` : ''}
+        ${String(sessionStorage.getItem('triplog:next') || '').startsWith('/join/') ? html`<p class="invite-note">👨‍👩‍👧 가족 초대를 받았어요. 처음이면 아래 <b>처음이에요 (계정 만들기)</b>를 누르고, 이미 계정이 있으면 로그인하세요.</p>` : ''}
 
         ${local ? html`
           <form id="local-form" class="stack">
@@ -65,7 +80,7 @@ export default async function login() {
             else await store.auth.signInWithPassword(email.trim(), password);
             go('/trips', { replace: true });
           } catch (err) {
-            toast(/Invalid login/i.test(err.message) ? '이메일이나 비밀번호가 맞지 않아요' : err.message);
+            toast(authMessage(err));
           } finally { btn.disabled = false; }
         });
       }

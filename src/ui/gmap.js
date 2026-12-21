@@ -6,7 +6,7 @@ let loading = null;
 export const hasMapsKey = () => !!env.googleMapsKey;
 
 export function loadGoogleMaps() {
-  if (!env.googleMapsKey) return Promise.reject(new Error('구글 지도 키가 없어요'));
+  if (!env.googleMapsKey) return Promise.reject(new Error('지금은 지도를 불러올 수 없어요'));
   if (window.google?.maps?.Map) return Promise.resolve(window.google.maps);
   if (loading) return loading;
   loading = new Promise((resolve, reject) => {

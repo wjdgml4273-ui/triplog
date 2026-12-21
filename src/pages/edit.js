@@ -1,7 +1,7 @@
 // 4 일정 편집: 하루씩 장소를 찾아 넣고, 고치고, 지우고, 이동 시간을 구글로 계산한다.
 // 원칙: 입력은 [추가]·[저장]을 눌러야 저장. 장소는 시간 순으로 자동 정렬, 이동 구간은 자동 생성.
 import { tripNav } from '../ui/trip-nav.js';
-import { html, fmtShort, addDays, toast } from '../ui/util.js';
+import { html, fmtShort, addDays, toast, friendlyError } from '../ui/util.js';
 import { icon } from '../ui/icons.js';
 import { store, tripDest, saveDay } from '../data/store.js';
 import { legText } from '../ui/itinerary.js';
@@ -98,7 +98,7 @@ export default async function edit({ params, query }) {
                 <button class="btn btn-small" type="submit">${icon('search', 18)}찾기</button>
               </form>
               <ul id="results" class="result-list result-inline" hidden></ul>`
-              : html`<p class="hint" style="margin-top:0">구글 지도 키를 넣으면 장소 이름으로 검색해 위치까지 한 번에 넣을 수 있어요. 지금은 구글 지도 링크를 붙여 넣어 위치를 지정할 수 있어요.</p>`}
+              : html`<p class="hint" style="margin-top:0">지금은 장소 이름 검색이 안 돼요. 아래에 직접 적어 넣어 주세요.</p>`}
             ${keyOk ? html`<details class="add-fold" id="add-fold"><summary class="link-btn small">검색에 없으면 직접 입력</summary>` : ''}
             <div id="add-slot">${stopForm({ category: '관광' }, null)}</div>
             ${keyOk ? html`</details>` : ''}
@@ -191,7 +191,7 @@ export default async function edit({ params, query }) {
             toast(`${p.name} 위치를 넣었어요. 시간을 정하고 [일정에 추가]를 누르세요.`);
           }));
         } catch (err) {
-          ul.innerHTML = String(html`<li class="empty">검색이 안 돼요: ${err.message}${/not enabled|API_KEY|REQUEST_DENIED|PERMISSION|403/i.test(err.message) ? '. 구글 클라우드에서 Places API (New)가 켜져 있는지 확인해 주세요.' : ''}</li>`);
+          ul.innerHTML = String(html`<li class="empty">${friendlyError(err, '지금은 검색이 안 돼요. 잠시 뒤 다시 해 주세요.')}</li>`);
         }
       });
 

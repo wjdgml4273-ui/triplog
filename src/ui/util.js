@@ -110,3 +110,15 @@ export function localToday() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+
+// 오류를 사용자에게 보여 줄 말로 바꾼다. DB 칸이 아직 없거나(SQL 업데이트 전) 구글 설정 문제처럼
+// 사용자가 할 수 있는 게 없는 오류는 쉬운 말로 바꾸고, 자세한 내용은 개발자 콘솔에만 남긴다.
+export function friendlyError(err, fallback = '잠시 문제가 생겼어요. 잠시 뒤 다시 해 주세요.') {
+  const msg = String(err?.message || err || '');
+  if (/column|schema|relation|does not exist|function|PGRST|API_KEY|REQUEST_DENIED|PERMISSION|not enabled|403|Places API|Translation/i.test(msg)) {
+    console.warn('[Trip Log]', msg);
+    return fallback;
+  }
+  if (/Failed to fetch|NetworkError|network|load failed/i.test(msg)) return '인터넷 연결을 확인하고 다시 해 주세요.';
+  return msg || fallback;
+}

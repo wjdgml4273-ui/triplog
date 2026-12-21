@@ -35,7 +35,7 @@ export default async function importPage({ params }) {
           <p class="hint">날짜는 “1일째”, “Day 1”, “2/12” 어떤 모양이든 돼요. 시간이 “오전·점심·저녁”처럼 말로 적혀 있으면 대략의 시각으로 넣고 메모에 남겨요.</p>
           <button class="btn btn-primary btn-small" type="submit">${icon('search', 18)}읽고 장소 찾기</button>
         </form>
-        ${keyOk ? '' : html`<p class="small warn">구글 지도 키가 없어 위치는 찾지 못해요. 이름·시간만 들어가요.</p>`}
+        ${keyOk ? '' : html`<p class="small warn">지금은 위치를 찾을 수 없어서 이름·시간만 들어가요.</p>`}
       </section>
       <div id="imp-res"></div>
     </div>`;

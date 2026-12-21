@@ -21,7 +21,7 @@ export function tripNav(trip, active) {
     { key: 'prep', label: '준비', href: `#/trip/${id}/prep`, ico: 'check' },
     ...(phase === 'during' ? [{ key: 'today', label: '오늘', href: `#/trip/${id}/now`, ico: 'sun' }] : []),
     { key: 'after', label: '기록', href: `#/trip/${id}/after`, ico: 'journal' },
-  ];
+  ].filter((x) => !globalThis.__shareTrip || ['home', 'book'].includes(x.key)); // 보기 전용 링크: 일정·항공·숙소만
   return html`
     <div class="trip-nav-wrap">
       <a class="crumb tn-crumb" ${globalThis.__shareTrip && active === 'home' ? 'hidden' : ''} href="${active === 'home' ? '#/trips' : `#/trip/${id}`}">${icon('back', 16, 2)}${active === 'home' ? '내 여행' : trip.title}</a>

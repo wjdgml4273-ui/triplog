@@ -196,7 +196,7 @@ async function fillInfo(root, country) {
   }
   const notes = ['소개: 위키백과', '수도·통화·언어: 위키데이터', '시차: 수도 시간대', '비행시간: 거리로 어림'];
   if (sf) notes.push('입국·여행경보: 외교부(공공데이터포털)');
-  set('#c-src', html`${notes.join(' · ')}${safety.status === 'rejected' ? html`<br>입국·여행경보를 못 불러왔어요 (${safety.reason.message}). 공공데이터포털에서 “외교부_국가·지역별 입국허가요건”, “외교부_국가·지역별 여행경보”를 활용신청하면 자동으로 나와요.` : ''}`);
+  set('#c-src', html`${notes.join(' · ')}${safety.status === 'rejected' ? html`<br>입국·여행경보는 지금 불러오지 못했어요. 외교부 해외안전여행 사이트에서 확인할 수 있어요.` : ''}`);
 }
 
 async function fillCountry(root, country) {

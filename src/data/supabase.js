@@ -52,7 +52,7 @@ export async function createSupabaseAdapter() {
       },
       async signUpWithPassword(email, password) {
         const data = must(await sb.auth.signUp({ email, password }));
-        if (!data.session) throw new Error('가입은 됐지만 메일 확인이 켜져 있어요. Supabase > Authentication > Sign In / Providers > Email에서 "Confirm email"을 끄고 다시 로그인하세요.');
+        if (!data.session) { console.warn('[Trip Log] Supabase 메일 확인(Confirm email)이 켜져 있음'); throw new Error('가입했어요. 메일함에서 확인 메일의 링크를 누른 뒤 로그인해 주세요.'); }
       },
       async signOut() { await sb.auth.signOut(); },
       onChange(cb) {

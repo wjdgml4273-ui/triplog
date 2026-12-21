@@ -12,7 +12,7 @@ export const setShareToken = (t) => { try { t ? sessionStorage.setItem(KEY, t) :
 export async function fetchShared(tok) {
   const sb = createClient(env.supabaseUrl, env.supabaseAnonKey, { auth: { persistSession: false } });
   const { data, error } = await sb.rpc('shared_trip', { tok });
-  if (error) throw new Error(/function|does not exist|schema cache/i.test(error.message) ? '보기 전용 링크 준비(SQL)가 아직 안 됐어요.' : error.message);
+  if (error) throw new Error(/function|does not exist|schema cache/i.test(error.message) ? '지금은 이 링크를 열 수 없어요. 보낸 사람에게 다시 받아 주세요.' : error.message);
   if (!data) throw new Error('링크가 꺼졌거나 잘못된 링크예요.');
   return data;
 }

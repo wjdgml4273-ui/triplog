@@ -2,7 +2,7 @@
 //   분류: 명소 · 맛집 · 카페 · 야경 · 아이와 함께 · 쇼핑 · 숨은 명소
 //   찜한 곳은 여행에 저장된다 (places 테이블). 맛집은 식사 시간에, 야경은 저녁 뒤에 들어간다.
 import { tripNav } from '../ui/trip-nav.js';
-import { html, toast, esc } from '../ui/util.js';
+import { html, toast, esc, friendlyError } from '../ui/util.js';
 import { icon } from '../ui/icons.js';
 import { store, tripDest, replaceAllDays } from '../data/store.js';
 import { hasMapsKey, mountPlacesMap } from '../ui/gmap.js';
@@ -89,7 +89,7 @@ export default async function auto({ params, query }) {
         ${view === 'map' ? html`<div class="map map-cands"><div class="gmap" id="cand-map"></div></div>` : ''}
         <div id="near-panel"></div>
         <div id="cands"><p class="muted">${dest.name}의 장소를 구글 지도에서 불러오는 중…</p></div>`
-        : html`<div class="card empty-card"><b>구글 지도 키가 필요해요</b><p class="muted">장소 후보와 사진을 구글 지도에서 받아 와요.</p></div>`}
+        : html`<div class="card empty-card"><b>지금은 장소를 불러올 수 없어요</b><p class="muted">잠시 뒤 다시 열어 주세요.</p></div>`}
       <div class="bottom-space"></div>
     </div>`;
 
@@ -131,7 +131,7 @@ export default async function auto({ params, query }) {
           list = await categoryCandidates(dest, cat);
         }
       } catch (err) {
-        box.innerHTML = String(html`<div class="card empty-card"><b>장소를 불러오지 못했어요</b><p class="muted">${err.message}${/not enabled|API_KEY|REQUEST_DENIED|PERMISSION|403/i.test(err.message) ? '. 구글 클라우드에서 Places API (New)가 켜져 있는지 확인해 주세요.' : ''}</p></div>`);
+        box.innerHTML = String(html`<div class="card empty-card"><b>장소를 불러오지 못했어요</b><p class="muted">${friendlyError(err, '잠시 뒤 다시 열어 주세요.')}</p></div>`);
         return;
       }
       // 찜했는데 이번 검색 결과에 없는 곳도 맨 앞에
@@ -198,7 +198,7 @@ export default async function auto({ params, query }) {
           if (had) { wish.set(p.gid, had); wishRows.push(had); }
           else { const tmp = wish.get(p.gid); wish.delete(p.gid); wishRows.splice(wishRows.indexOf(tmp), 1); }
           paint(p.gid);
-          toast(/column|schema/i.test(err.message) ? '찜 저장 칸이 아직 없어요. Supabase에서 update-2026-12.sql을 실행해 주세요.' : err.message);
+          toast(friendlyError(err, '찜하지 못했어요. 잠시 뒤 다시 해 주세요.'));
         }
       };
 
@@ -299,8 +299,45 @@ export default async function auto({ params, query }) {
         }
       });
 
+      // 다시 짤 때: 지금 일정에서 직접 넣은 장소(찜 목록·자동 식사·예약이 아닌 곳)는 남길지 고르게 한다
+      const AUTO_MEAL = /^(아침|점심|저녁|식사|숙소 조식|근처 식당에서)/;
+      const keepCands = () => {
+        const wishedNames = new Set(wishRows.map((r) => String(r.name || '').trim().toLowerCase()));
+        return items.filter((i) => i.kind === 'stop' && i.title && ['관광', '식사'].includes(i.category)
+          && !wishedNames.has(String(i.title).trim().toLowerCase())
+          && !/^예약함/.test(i.note || '')
+          && !(i.category === '식사' && AUTO_MEAL.test(i.note || '')));
+      };
+      const askKeep = () => new Promise((resolve) => {
+        root.querySelector('#keep-panel')?.remove();
+        const cands = keepCands();
+        const panel = document.createElement('section');
+        panel.id = 'keep-panel';
+        panel.className = 'card card-accent';
+        panel.innerHTML = String(html`
+          <h2 class="h3" style="margin-top:0">일정을 새로 짤게요</h2>
+          ${cands.length ? html`
+            <p class="small" style="margin:0 0 8px">직접 넣은 장소 ${cands.length}곳은 그대로 남겨요. 빼고 싶은 곳만 체크를 풀어 주세요.</p>
+            <ul class="keep-list" style="list-style:none;padding:0;margin:0 0 8px">${cands.map((c, i) => html`
+              <li><label class="check-line"><input type="checkbox" data-i="${i}" checked> ${c.day}일차${c.start_time ? ` ${c.start_time}` : ''} · <span data-tr="name">${c.title}</span></label></li>`)}</ul>`
+            : html`<p class="small" style="margin:0 0 8px">지금 일정은 새 일정으로 바뀌어요.</p>`}
+          <p class="hint" style="margin:0 0 8px">마음에 안 들면 여행 홈에서 이전 일정으로 되돌릴 수 있어요.</p>
+          <div class="row-gap"><button type="button" class="btn btn-primary btn-small" id="keep-ok">새로 짜기</button><button type="button" class="btn btn-small" id="keep-no">그만두기</button></div>`);
+        (root.querySelector('.auto-bar') || makeBtn).insertAdjacentElement('afterend', panel);
+        panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        panel.querySelector('#keep-ok').addEventListener('click', () => {
+          const keep = [...panel.querySelectorAll('input[type=checkbox]')].filter((x) => x.checked).map((x) => cands[Number(x.dataset.i)]);
+          panel.remove(); resolve(keep);
+        });
+        panel.querySelector('#keep-no').addEventListener('click', () => { panel.remove(); resolve(null); });
+      });
+
       makeBtn.addEventListener('click', async () => {
-        if (items.length && !confirm('지금 일정을 지우고 새로 짤까요?')) return;
+        let keep = [];
+        if (items.length) {
+          keep = await askKeep();
+          if (!keep) return;
+        }
         makeBtn.disabled = true;
         makeBtn.textContent = '짜는 중…';
         try {
@@ -347,6 +384,20 @@ export default async function auto({ params, query }) {
             clash.forEach((x) => { x.note = `${x.note || ''} · ⚠ 예약한 “${b.title}”(${b.at_time})와 시간이 겹쳐요`; });
             d.push(bookingStop(b));
           }
+          // 직접 넣은 장소 중 남기기로 한 곳: 원래 날짜·시간 그대로. 식사면 그 시간대 자동 식사는 뺀다.
+          for (const k of keep) {
+            const d = plan.days[k.day - 1];
+            if (!d) continue;
+            if (k.category === '식사') {
+              for (let j = d.length - 1; j >= 0; j--) if (d[j].category === '식사' && k.start_time && d[j].start_time && Math.abs(mins(d[j].start_time) - mins(k.start_time)) < 90) d.splice(j, 1);
+            } else if (k.start_time) {
+              d.filter((x) => x.category === '관광' && x.start_time && Math.abs(mins(x.start_time) - mins(k.start_time)) < 90)
+                .forEach((x) => { x.note = `${x.note || ''} · ⚠ 직접 넣은 “${k.title}”(${k.start_time})와 시간이 겹쳐요`; });
+            }
+            d.push({ kind: 'stop', start_time: k.start_time || null, title: k.title, category: k.category, note: k.note || null, lat: k.lat ?? null, lng: k.lng ?? null, url: k.url || null, rain_alt: k.rain_alt || null });
+          }
+          // 되돌리기용으로 지금 일정을 이 기기에 남겨 둔다 (여행 홈의 [이전 일정으로 되돌리기])
+          if (items.length) { try { localStorage.setItem(`triplog:undo-plan:${trip.id}`, JSON.stringify({ at: Date.now(), rows: items })); } catch { /* 저장 공간 부족 */ } }
           await replaceAllDays(trip.id, plan.days);
           // 날짜별로 몇 곳 들어갔는지 (하루만 짠 것처럼 보이지 않게)
           const per = plan.days.map((d, i) => `${i + 1}일차 ${d.filter((x) => x.category === '관광').length}곳`).join(' · ');

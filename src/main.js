@@ -102,7 +102,7 @@ async function render(opts = {}) {
 window.addEventListener('triplog:data-changed', () => {
   const a = document.activeElement;
   if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
-  if (document.querySelector('details.menu[open], .meal-pick, #near-panel .near-card, #book-card')) return;
+  if (document.querySelector('details.menu[open], .meal-pick, #near-panel .near-card, #book-card, #keep-panel')) return;
   render({ silent: true });
 });
 

@@ -71,7 +71,7 @@ export default async function city({ params }) {
         }).catch((err) => { pop.innerHTML = String(html`<p class="muted">${err.message}</p>`); });
       } else {
         const pop = root.querySelector('#popular');
-        if (pop) pop.innerHTML = '<p class="muted">구글 지도 키를 넣으면 인기 장소와 사진이 나와요.</p>';
+        if (pop) pop.innerHTML = '<p class="muted">지금은 인기 장소를 불러올 수 없어요.</p>';
       }
       // 책갈피: 누르는 순간 모양을 바꾸고, 저장은 뒤에서 (실패하면 되돌림)
       const saveBtn = root.querySelector('#save');

@@ -2,7 +2,7 @@
 // 지도는 M3에서 구글 Maps JavaScript API + Routes API로 교체한다. 지금은 좌표로 그린 미리보기.
 import { isGuestTrip } from '../data/store.js';
 import { tripNav } from '../ui/trip-nav.js';
-import { html, dday, tripRange, fmtShort, addDays, parseDate, gmapsRouteUrl, toast } from '../ui/util.js';
+import { html, dday, tripRange, fmtShort, addDays, parseDate, gmapsRouteUrl, toast, friendlyError } from '../ui/util.js';
 import { icon } from '../ui/icons.js';
 import { store, catalog, tripDest } from '../data/store.js';
 import { itineraryList, dayStops, dayTotals } from '../ui/itinerary.js';
@@ -117,7 +117,7 @@ export default async function trip({ params, query }) {
         <a class="map-btn map-btn-text" href="${gmapsRouteUrl(stops)}" target="_blank" rel="noopener">구글 지도에서 열기</a>
         <button class="map-btn js-replay" type="button" aria-label="동선 다시 재생">${icon('replay', 20)}</button>
       </div>
-      ${hasMapsKey() ? '' : html`<span class="map-note">미리보기 · 구글 지도 키를 넣으면 실제 지도로 바뀌어요</span>`}
+      ${hasMapsKey() ? '' : html`<span class="map-note">간단한 동선 미리보기예요</span>`}
     </div>`;
 
   const planCol = html`
@@ -134,9 +134,21 @@ export default async function trip({ params, query }) {
         : html`<div class="card empty-card"><b>${day}일차 일정이 비어 있어요</b><p class="muted">가고 싶은 곳을 찜하면 순서·식사·이동까지 자동으로 짜 드려요. 직접 넣어도 돼요.</p><span class="plan-btns"><a class="btn btn-primary btn-small" href="#/trip/${t.id}/auto">가고 싶은 곳 찜하고 짜기</a><a class="btn btn-small" href="#/trip/${t.id}/edit?day=${day}">직접 넣기</a></span></div>`}
     </section>`;
 
+  // 일정을 새로 짠 직후: 이전 일정으로 되돌리기 (3일 동안, 이 기기에서)
+  const undoKey = `triplog:undo-plan:${t.id}`;
+  let undo = null;
+  try { undo = JSON.parse(localStorage.getItem(undoKey) || 'null'); } catch { undo = null; }
+  if (undo && (!Array.isArray(undo.rows) || Date.now() - undo.at > 3 * 864e5)) { localStorage.removeItem(undoKey); undo = null; }
+  const undoBar = !guest && undo ? html`
+    <div class="card row-between" id="undo-bar" style="gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <span class="small">일정을 새로 짰어요. 마음에 안 들면 전에 있던 일정으로 돌아갈 수 있어요.</span>
+      <span class="row-gap"><button type="button" class="btn btn-small" id="undo-plan">이전 일정으로 되돌리기</button><button type="button" class="link-btn small" id="undo-x">닫기</button></span>
+    </div>` : '';
+
   const body = html`
     <div class="page trip-page">
       ${tripNav(t, 'home')}
+      ${undoBar}
       <div class="trip-head">
         <h1 class="h1">${t.title}</h1>
         ${guest ? '' : html`
@@ -172,6 +184,16 @@ export default async function trip({ params, query }) {
     body,
     keepScroll: query.has('day'),
     mount(root, ctx) {
+      root.querySelector('#undo-x')?.addEventListener('click', () => { localStorage.removeItem(undoKey); root.querySelector('#undo-bar')?.remove(); });
+      root.querySelector('#undo-plan')?.addEventListener('click', async (e) => {
+        e.currentTarget.disabled = true;
+        try {
+          await store.replaceItinerary(t.id, undo.rows);
+          localStorage.removeItem(undoKey);
+          toast('이전 일정으로 되돌렸어요');
+          ctx.rerender();
+        } catch (err) { toast(friendlyError(err, '되돌리지 못했어요. 잠시 뒤 다시 해 주세요.')); e.currentTarget.disabled = false; }
+      });
       // 보기 전용 링크: 로그인 없이 이 여행을 볼 수 있는 주소
       root.querySelector('#share-link')?.addEventListener('click', async (e) => {
         const btn = e.currentTarget;
@@ -191,7 +213,7 @@ export default async function trip({ params, query }) {
           try { await store.updateTrip(t.id, { share_token: tok }); }
           catch (err) {
             btn.disabled = false;
-            return toast(/share_token|column|schema/i.test(err.message) ? '먼저 Supabase에서 update-2026-12c.sql을 한 번 실행해야 해요.' : err.message);
+            return toast(friendlyError(err, '지금은 링크를 만들 수 없어요. 잠시 뒤 다시 해 주세요.'));
           }
         }
         const url = `${location.origin}/#/s/${tok}`;
@@ -259,7 +281,7 @@ export default async function trip({ params, query }) {
                 box.appendChild(note);
                 const r = await fillDayRoutes(t.id, day);
                 if (r.ok || r.sea) ctx.rerender();
-                else note.textContent = r.fail ? `도로 경로를 못 받아 직선으로 보여요 (${r.lastErr})` : '';
+                else { if (r.lastErr) console.warn('[Trip Log] 도로 경로', r.lastErr); note.textContent = r.fail ? '도로 경로를 못 받아 직선으로 보여요' : ''; }
               }
             })
             .catch((err) => { holder.remove(); console.warn(err); });

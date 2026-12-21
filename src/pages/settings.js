@@ -68,7 +68,7 @@ export default async function settings({ user }) {
       </section>
 
       <details class="card fold" ${trProblem() ? 'open' : ''}>
-        <summary><span class="h3">무료 사용량 (이번 달, 이 기기)</span><span class="muted small">지도·검색·번역</span></summary>
+        <summary><span class="h3">관리자 정보</span><span class="muted small">지도·검색·번역 무료 사용량</span></summary>
         <dl class="kv">
           ${[['place', '장소 검색'], ['map', '지도 띄우기'], ['route', '동선 계산'], ['tr', '번역 (글자 수)']].map(([k, label]) => html`<div><dt>${label}</dt><dd><b class="num">${(usage[k] || 0).toLocaleString('ko-KR')}</b> / 무료 ${FREE_CAPS[k].toLocaleString('ko-KR')}회</dd></div>`)}
         </dl>
@@ -80,7 +80,6 @@ export default async function settings({ user }) {
         <h2 class="h3">데이터</h2>
         <dl class="kv">
           <div><dt>저장 위치</dt><dd>${MODE === 'local' ? '이 브라우저만' : '계정 (폰·PC 같이 봄)'}</dd></div>
-          <div><dt>구글 지도 키</dt><dd>${env.googleMapsKey ? '설정됨' : '없음'}</dd></div>
         </dl>
         ${MODE === 'local' ? html`<button class="btn" type="button" id="reset">이 기기 데이터 모두 지우기</button>` : ''}
       </section>

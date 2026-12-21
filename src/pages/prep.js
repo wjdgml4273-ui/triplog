@@ -222,7 +222,7 @@ export default async function prep({ params, query }) {
           ${s.visa ? html`<p style="margin:0"><b>${s.visa.visaFree === true ? '무비자 입국' : s.visa.visaFree === false ? '비자 필요' : '입국'}</b> ${s.visa.text || ''}</p>${s.visa.remark ? html`<p class="small muted">${s.visa.remark}</p>` : ''}` : ''}
           ${a ? html`<div class="alarm ${a.cls}"><b>${a.label}</b></div>` : ''}`);
       }).catch((err) => {
-        entry.innerHTML = String(html`<p class="muted small">외교부 정보를 불러오지 못했어요 (${err.message}). 공공데이터포털 활용신청 직후라면 길게는 1시간쯤 뒤에 나와요.</p>`);
+        entry.innerHTML = String(html`<p class="muted small">외교부 정보를 지금 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>`);
       });
       if (tab === 'docs') mountDocs(root.querySelector('#docs-slot'), trip);
     },
